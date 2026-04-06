@@ -1,0 +1,3194 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Work Estimation Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ─── GLOBAL TOKENS ─── */
+:root {
+  --green:#5843D4;    --dkgreen:#35297F;  --ltgreen:#EDEAFF; --mdgreen:#C9BFFF;
+  --rose:#961789;     --ltrose:rgba(150,23,137,0.09);
+  --black:#000000;    --white:#FFFFFF;
+  --bg:#FFFFFF;       --surface:#F5F2FF;  --card:#FFFFFF;
+  --border:#D0C8FF;   --text:#000000;     --muted:#6B5BAE;
+  --input-bg:#FAF9FF; --shadow:rgba(53,41,127,0.10);
+  --row-hover:rgba(88,67,212,0.05);
+  --tag-g:rgba(88,67,212,0.09);  --tag-r:rgba(150,23,137,0.09);
+  --sub:rgba(88,67,212,0.04);
+}
+[data-theme="dark"] {
+  --bg:#070511;       --surface:#0F0B22;  --card:#140F28;
+  --border:#2C2060;   --text:#FFFFFF;     --muted:#9B8AD4;
+  --input-bg:#0A0718; --shadow:rgba(0,0,0,0.55);
+  --row-hover:rgba(155,138,255,0.09);
+  --tag-g:rgba(155,138,255,0.14); --tag-r:rgba(212,78,204,0.14);
+  --sub:rgba(155,138,255,0.06);
+  --green:#9B8AFF;    --dkgreen:#BEB0FF;  --ltgreen:rgba(155,138,255,0.10);
+  --rose:#D44ECC;     --ltrose:rgba(212,78,204,0.10);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;transition:background .3s,color .3s;}
+
+/* ─── HEADER ─── */
+header{background:linear-gradient(135deg,#35297F 0%,#6B1A82 55%,#961789 100%);padding:13px 30px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;box-shadow:0 3px 18px rgba(53,41,127,.45);}
+.logo{display:flex;align-items:center;gap:11px;}
+.logo-icon{width:36px;height:36px;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+h1{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:#fff;}
+.hdr-sub{font-size:11px;color:rgba(255,255,255,.7);margin-top:1px;}
+.hdr-right{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.hdr-lbl{font-size:12px;color:rgba(255,255,255,.85);font-weight:600;}
+.hdr-sel{background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.3);color:#fff;padding:6px 10px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;}
+.hdr-sel option{background:#35297F;}
+.theme-btn{background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.3);color:#fff;padding:5px 12px;border-radius:18px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;display:flex;align-items:center;gap:4px;transition:background .2s;}
+.theme-btn:hover{background:rgba(255,255,255,.28);}
+.sync-badge{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.25);border-radius:18px;padding:5px 12px;font-size:11px;color:#fff;font-weight:600;}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#A78BFF;flex-shrink:0;}
+.sync-dot.off{background:#888;}
+.sync-dot.pulse{animation:pulse 1.4s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+
+/* ─── DASHBOARD NAV TABS ─── */
+.dash-nav{background:linear-gradient(135deg,#2C1F70 0%,#5C1575 100%);padding:0 30px;display:flex;gap:0;border-bottom:2px solid rgba(88,67,212,0.3);position:sticky;top:62px;z-index:190;}
+.dash-tab{display:flex;align-items:center;gap:7px;padding:11px 22px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:rgba(255,255,255,0.55);background:transparent;border:none;border-bottom:3px solid transparent;cursor:pointer;transition:all .2s;margin-bottom:-2px;letter-spacing:.3px;}
+.dash-tab:hover{color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.06);}
+.dash-tab.active{color:#fff;border-bottom-color:#A78BFF;background:rgba(255,255,255,0.08);}
+.dash-tab .tab-icon{font-size:15px;}
+.dash-tab .tab-badge{background:rgba(167,139,255,0.3);color:#EDEAFF;font-size:9px;padding:2px 7px;border-radius:10px;font-weight:700;}
+
+/* ─── MAIN WORK AREA ─── */
+.main{padding:22px 30px;max-width:1380px;margin:0 auto;}
+select,input[type=number],input[type=text]{background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:7px 10px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;transition:border-color .2s;}
+select:focus,input:focus{border-color:var(--green);}
+.stitle{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--text);margin-bottom:13px;display:flex;align-items:center;gap:8px;}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex-shrink:0;}
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px;}
+.kpi{background:var(--card);border:1.5px solid var(--border);border-radius:13px;padding:16px;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;box-shadow:0 2px 7px var(--shadow);}
+.kpi:hover{transform:translateY(-3px);box-shadow:0 7px 20px var(--shadow);}
+.kpi-name{font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;}
+.kpi-val{font-family:'Syne',sans-serif;font-size:27px;font-weight:800;line-height:1;}
+.kpi-sub{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5;}
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
+.chart-card{background:var(--card);border:1.5px solid var(--border);border-radius:13px;padding:20px;box-shadow:0 2px 7px var(--shadow);}
+.chart-inner{position:relative;width:100%;height:280px;}
+.chart-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);}
+.legend-swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+.total-pages-strip{width:100%;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--sub);border:1.5px solid var(--border);border-radius:8px;margin-top:10px;margin-bottom:4px;}
+.total-pages-strip .tp-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);}
+.total-pages-strip .tp-val{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:var(--green);}
+.total-pages-strip .tp-unit{font-size:10px;color:var(--muted);}
+.tbl-card,.entry-panel,.sync-card{background:var(--card);border:1.5px solid var(--border);border-radius:13px;padding:20px;margin-bottom:20px;box-shadow:0 2px 7px var(--shadow);}
+.tbl-card table{width:100%;border-collapse:collapse;}
+.tbl-card thead th{background:var(--surface);font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:9px 12px;text-align:left;border-bottom:1.5px solid var(--border);}
+.tbl-card tbody tr{border-bottom:1px solid var(--border);transition:background .15s;}
+.tbl-card tbody tr:hover{background:var(--row-hover);}
+.tbl-card tbody td{padding:8px 12px;font-size:13px;color:var(--text);vertical-align:middle;}
+.tbl-card td.num{font-family:'Syne',sans-serif;font-weight:600;}
+.tbl-card .totrow td{background:var(--sub)!important;}
+.person-cell{font-family:'Syne',sans-serif;font-weight:700;font-size:13px;vertical-align:middle!important;}
+.type-sel{background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:5px 9px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:12px;outline:none;cursor:pointer;min-width:110px;transition:border-color .2s;}
+.type-sel:focus{border-color:var(--green);}
+.badge{display:inline-block;padding:2px 8px;border-radius:14px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
+.bg{background:var(--tag-g);color:var(--green);border:1px solid rgba(88,67,212,0.22);}
+.br{background:var(--tag-r);color:var(--rose);border:1px solid rgba(150,23,137,0.22);}
+.sync-card{border:2px solid var(--green);}
+.sync-card h3{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:7px;}
+.sync-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.sync-status-bar{flex:1;min-width:180px;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:9px 14px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;}
+.sync-status-bar b{color:var(--text);}
+.countdown{font-family:'Syne',sans-serif;font-weight:700;font-size:11px;color:var(--green);background:var(--tag-g);padding:3px 9px;border-radius:10px;border:1px solid rgba(88,67,212,0.22);}
+.drop-zone{border:2px dashed var(--border);border-radius:10px;padding:22px 18px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;background:var(--sub);position:relative;}
+.drop-zone.dragover{border-color:var(--green);background:var(--tag-g);}
+.drop-zone input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+.drop-icon{font-size:28px;margin-bottom:6px;}
+.drop-text{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;}
+.drop-sub{font-size:11px;color:var(--muted);}
+.import-msg{margin-top:12px;padding:10px 14px;border-radius:7px;font-size:12px;display:none;}
+.msg-ok{background:var(--tag-g);color:var(--green);border:1.5px solid rgba(88,67,212,0.28);}
+.msg-err{background:var(--tag-r);color:var(--rose);border:1.5px solid rgba(150,23,137,0.28);}
+.fmt-guide{margin-top:14px;background:var(--surface);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--muted);line-height:1.7;}
+.fmt-guide strong{color:var(--text);}
+.fmt-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:9px;}
+.fmt-col{background:var(--card);border:1.5px solid var(--border);border-radius:7px;padding:9px 11px;}
+.fmt-col b{font-family:'Syne',sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--green);}
+.entry-panel>h3{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--text);margin-bottom:16px;display:flex;align-items:center;gap:7px;}
+.rate-legend{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px;}
+.rl{background:var(--surface);border:1.5px solid var(--border);border-radius:7px;padding:5px 11px;font-size:11px;display:flex;align-items:center;gap:5px;color:var(--text);}
+.rl strong{font-family:'Syne',sans-serif;font-size:12px;color:var(--green);}
+.month-row{display:flex;gap:11px;align-items:flex-end;margin-bottom:16px;flex-wrap:wrap;}
+.month-row>div label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px;font-weight:600;}
+.ptabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;align-items:center;}
+.ptab{padding:5px 9px 5px 14px;border-radius:18px;border:1.5px solid var(--border);background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:6px;}
+.ptab.active{background:var(--green);color:#fff;border-color:var(--green);}
+.ptab:hover:not(.active){border-color:var(--green);color:var(--green);}
+.ptab-x{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size:11px;font-weight:700;background:rgba(0,0,0,0.09);color:inherit;border:none;cursor:pointer;padding:0;flex-shrink:0;line-height:1;transition:background .15s,color .15s;}
+.ptab.active .ptab-x{background:rgba(255,255,255,0.22);color:#fff;}
+.ptab-x:hover{background:rgba(150,23,137,0.28)!important;color:var(--rose)!important;}
+.ptab-add{background:var(--tag-g);color:var(--green);border:1.5px solid var(--green);font-size:16px;font-weight:700;min-width:34px;padding:4px 11px;border-radius:18px;cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:4px;font-family:'DM Sans',sans-serif;}
+.ptab-add:hover{background:var(--green);color:#fff;}
+.ptab-add-label{font-size:11px;font-weight:600;}
+.add-member-panel{background:var(--surface);border:2px dashed var(--green);border-radius:11px;padding:16px 18px;margin-bottom:16px;display:none;animation:fadeUp .25s ease both;}
+.add-member-panel.show{display:block;}
+.amp-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px;display:flex;align-items:center;gap:7px;}
+.amp-row{display:flex;gap:9px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px;}
+.amp-row>div label{font-size:11px;color:var(--muted);font-weight:600;display:block;margin-bottom:4px;}
+.amp-row>div input{min-width:180px;}
+.amp-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;}
+.btn-amp-confirm{background:var(--green);color:#fff;border:none;padding:7px 18px;border-radius:7px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:5px;}
+.btn-amp-confirm:hover{background:var(--dkgreen);}
+.btn-amp-template{background:var(--surface);color:var(--green);border:1.5px solid var(--green);padding:7px 16px;border-radius:7px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:5px;}
+.btn-amp-template:hover{background:var(--tag-g);}
+.btn-amp-cancel{background:transparent;color:var(--muted);border:1.5px solid var(--border);padding:7px 14px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;transition:all .18s;}
+.btn-amp-cancel:hover{color:var(--rose);border-color:var(--rose);}
+.amp-note{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.6;padding:8px 11px;background:var(--card);border-radius:6px;border:1px solid var(--border);}
+.amp-error{font-size:11px;color:var(--rose);background:var(--tag-r);border:1px solid rgba(150,23,137,.25);border-radius:6px;padding:6px 10px;margin-top:6px;display:none;}
+.del-overlay{position:fixed;inset:0;background:rgba(7,5,17,.60);z-index:1000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);animation:fadeUp .18s ease;}
+.del-box{background:var(--card);border:2px solid var(--rose);border-radius:14px;padding:26px 30px;max-width:380px;width:90%;box-shadow:0 14px 44px rgba(150,23,137,.30);}
+.del-box h4{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:var(--rose);margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.del-box p{font-size:13px;color:var(--muted);line-height:1.65;margin-bottom:20px;}
+.del-box p strong{color:var(--text);}
+.del-btns{display:flex;gap:9px;justify-content:flex-end;}
+.btn-del-no{background:var(--surface);color:var(--muted);border:1.5px solid var(--border);padding:8px 18px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;transition:all .15s;}
+.btn-del-no:hover{border-color:var(--green);color:var(--green);}
+.btn-del-yes{background:var(--rose);color:#fff;border:none;padding:8px 22px;border-radius:7px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:opacity .15s;}
+.btn-del-yes:hover{opacity:.85;}
+.pform{display:none;}.pform.active{display:block;}
+.fsec{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:12px 0 9px;display:flex;align-items:center;gap:7px;}
+.fsec::after{content:'';flex:1;height:1.5px;background:var(--border);}
+.rt{width:100%;border-collapse:collapse;margin-bottom:7px;}
+.rt th{background:var(--surface);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:8px 11px;text-align:left;border-bottom:1.5px solid var(--border);}
+.rt td{padding:7px 9px;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--text);}
+.rt input[type=number]{max-width:105px;width:100%;padding:6px 9px;font-size:13px;}
+.rt input[type=text]{width:100%;padding:6px 9px;font-size:12px;}
+.rate-pill{font-family:'Syne',sans-serif;font-weight:700;font-size:12px;color:var(--green);background:var(--tag-g);padding:4px 10px;border-radius:6px;display:inline-block;border:1px solid rgba(88,67,212,0.22);min-width:62px;text-align:center;}
+.calc-pill{font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:var(--rose);background:var(--tag-r);padding:4px 11px;border-radius:6px;display:inline-block;border:1px solid rgba(150,23,137,0.22);min-width:72px;text-align:center;}
+.grand-strip{margin-top:12px;padding:11px 14px;background:var(--sub);border-radius:8px;border:1.5px solid var(--border);display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.grand-strip .lbl{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.grand-val{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--green);background:var(--card);padding:4px 14px;border-radius:7px;border:1.5px solid var(--border);}
+.btn{padding:7px 16px;border-radius:7px;border:none;cursor:pointer;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;transition:all .18s;display:inline-flex;align-items:center;gap:5px;}
+.btn-add-row{background:var(--surface);color:var(--green);border:1.5px dashed var(--green);padding:6px 14px;margin-top:3px;}
+.btn-add-row:hover{background:var(--tag-g);}
+.btn-del{background:transparent;color:var(--rose);border:1px solid rgba(150,23,137,.25);padding:3px 8px;font-size:11px;}
+.btn-del:hover{background:var(--tag-r);}
+.btn-save{margin-top:16px;background:var(--green);color:#fff;padding:9px 22px;font-size:13px;box-shadow:0 4px 14px rgba(88,67,212,.35);}
+.btn-save:hover{background:var(--dkgreen);transform:translateY(-1px);}
+.btn-connect{background:var(--green);color:#fff;padding:8px 18px;font-size:12px;box-shadow:0 3px 10px rgba(88,67,212,.28);}
+.btn-connect:hover{background:var(--dkgreen);}
+.btn-disconnect{background:var(--tag-r);color:var(--rose);border:1.5px solid rgba(150,23,137,.35);padding:8px 16px;font-size:12px;}
+.btn-disconnect:hover{background:var(--ltrose);}
+.save-msg{display:none;background:var(--tag-g);color:var(--green);border:1.5px solid rgba(88,67,212,.28);border-radius:7px;padding:8px 13px;margin-top:10px;font-size:12px;}
+.divider{height:1.5px;background:var(--border);margin:14px 0;}
+.fb-config-banner{background:linear-gradient(135deg,#F0EEFF,#FCE8FF);border:2px solid #961789;border-radius:12px;padding:18px 22px;margin-bottom:20px;display:flex;align-items:flex-start;gap:14px;}
+.fb-config-banner.hidden{display:none;}
+.fb-icon{font-size:28px;flex-shrink:0;margin-top:2px;}
+.fb-text h4{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:#35297F;margin-bottom:5px;}
+.fb-text p{font-size:12px;color:#5D4E7F;line-height:1.7;margin-bottom:10px;}
+.fb-inputs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+.fb-inputs input{background:#fff;border:1.5px solid #961789;color:#333;padding:7px 11px;border-radius:7px;font-size:12px;outline:none;min-width:210px;flex:1;}
+.fb-inputs input:focus{border-color:#35297F;}
+.btn-fb-save{background:#35297F;color:#fff;border:none;padding:8px 18px;border-radius:7px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:background .2s;}
+.btn-fb-save:hover{background:#961789;}
+.fb-status{font-size:11px;margin-top:6px;padding:6px 10px;border-radius:6px;display:none;}
+.fb-status.ok{background:#EDEAFF;color:#35297F;border:1px solid #C9BFFF;display:block;}
+.fb-status.err{background:#FCE8FF;color:#961789;border:1px solid #E5BADC;display:block;}
+
+/* ═══════════════════════════════════════════
+   PPT CREATOR DASHBOARD STYLES
+═══════════════════════════════════════════ */
+.ppt-dash{padding:0;background:var(--bg);min-height:calc(100vh - 100px);}
+
+/* ── PPT Toolbar ── */
+.ppt-toolbar{background:var(--card);border-bottom:1.5px solid var(--border);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;box-shadow:0 2px 8px var(--shadow);position:sticky;top:100px;z-index:100;}
+.ppt-toolbar-left{display:flex;align-items:center;gap:10px;flex:1;}
+.ppt-pres-title{background:transparent;border:1.5px solid transparent;color:var(--text);padding:6px 10px;border-radius:7px;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;min-width:180px;max-width:280px;transition:border-color .2s;outline:none;}
+.ppt-pres-title:hover,.ppt-pres-title:focus{border-color:var(--border);background:var(--input-bg);}
+.ppt-slide-count-badge{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:4px 12px;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;color:var(--muted);}
+.ppt-toolbar-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.btn-ppt-add{background:var(--surface);color:var(--green);border:1.5px solid var(--green);padding:7px 13px;border-radius:7px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:5px;}
+.btn-ppt-add:hover{background:var(--green);color:#fff;}
+.ppt-layout-pick{background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:6px 10px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;outline:none;max-width:160px;}
+.btn-ppt-save-fb{background:linear-gradient(135deg,#FF6B35,#FF8C42);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px;box-shadow:0 3px 10px rgba(255,107,53,.35);}
+.btn-ppt-save-fb:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(255,107,53,.45);filter:brightness(1.08);}
+.btn-ppt-save-fb:disabled{opacity:.6;cursor:not-allowed;transform:none;}
+.btn-ppt-export{background:linear-gradient(135deg,#35297F,#961789);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px;box-shadow:0 3px 12px rgba(88,67,212,.35);}
+.btn-ppt-export:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(88,67,212,.45);}
+
+/* ── PPT Workspace 3-col ── */
+.ppt-workspace{display:grid;grid-template-columns:190px 1fr 240px;height:calc(100vh - 200px);overflow:hidden;}
+
+/* ── Slides Panel (left) ── */
+.ppt-slides-panel{background:var(--surface);border-right:1.5px solid var(--border);overflow-y:auto;padding:10px 8px;display:flex;flex-direction:column;gap:7px;}
+.ppt-slides-panel::-webkit-scrollbar{width:4px;}
+.ppt-slides-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.ppt-slide-thumb{background:var(--card);border:2px solid var(--border);border-radius:8px;padding:6px;cursor:pointer;transition:all .18s;position:relative;}
+.ppt-slide-thumb:hover{border-color:var(--green);transform:translateX(2px);}
+.ppt-slide-thumb.active{border-color:var(--green);box-shadow:0 3px 12px rgba(88,67,212,.28);}
+.ppt-slide-thumb.dragging{opacity:.4;}
+.ppt-slide-thumb.drag-over{border-color:var(--rose);background:var(--ltrose);}
+.ppt-thumb-number{position:absolute;top:5px;left:5px;font-family:'Syne',sans-serif;font-size:9px;font-weight:700;color:var(--muted);background:var(--surface);border-radius:4px;padding:1px 5px;border:1px solid var(--border);}
+.ppt-thumb-canvas{width:100%;aspect-ratio:16/9;border-radius:5px;overflow:hidden;margin-top:4px;position:relative;}
+.ppt-thumb-label{font-size:9px;font-weight:600;color:var(--muted);text-align:center;margin-top:4px;font-family:'DM Sans',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* ── Editor Area (center) ── */
+.ppt-editor-area{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;background:var(--bg);flex:1;min-height:0;}
+.ppt-editor-area::-webkit-scrollbar{width:5px;}
+.ppt-editor-area::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+.ppt-preview-zone{padding:16px 20px;background:var(--surface);border-bottom:1.5px solid var(--border);}
+.ppt-preview-label{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:8px;}
+.ppt-preview-wrap{width:100%;max-width:700px;margin:0 auto;aspect-ratio:16/9;border-radius:10px;overflow:hidden;box-shadow:0 8px 32px var(--shadow),0 0 0 1.5px var(--border);position:relative;container-type:size;}
+.ppt-preview-inner{width:100%;height:100%;position:relative;overflow:hidden;}
+.ppt-no-slide{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:var(--surface);color:var(--muted);font-family:'Syne',sans-serif;font-size:14px;font-weight:600;}
+
+/* Direct Edit Overlay Zones */
+.ppt-edit-zone{position:absolute;cursor:text;outline:none;transition:box-shadow .15s;}
+.ppt-edit-zone:hover{box-shadow:0 0 0 2px rgba(255,255,255,0.5) inset;}
+.ppt-edit-zone:focus{box-shadow:0 0 0 2px #A78BFF inset;background:rgba(167,139,255,0.1);}
+.ppt-edit-zone[contenteditable="true"]{min-height:1.2em;}
+
+/* ── HTML Editor Panel ── */
+.html-editor-wrap{border-top:1.5px solid var(--border);background:var(--card);}
+.html-editor-bar{display:flex;align-items:center;gap:8px;padding:10px 20px;border-bottom:1.5px solid var(--border);background:var(--surface);}
+.html-editor-bar-title{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);flex:1;}
+.btn-html-toggle{background:var(--tag-g);color:var(--green);border:1.5px solid var(--green);padding:5px 12px;border-radius:6px;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:5px;}
+.btn-html-toggle.active{background:var(--green);color:#fff;}
+.btn-html-preview{background:var(--surface);color:var(--muted);border:1.5px solid var(--border);padding:5px 12px;border-radius:6px;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:5px;}
+.btn-html-preview:hover{border-color:var(--green);color:var(--green);}
+.btn-html-apply{background:linear-gradient(135deg,#35297F,#961789);color:#fff;border:none;padding:5px 14px;border-radius:6px;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .18s;}
+.btn-html-apply:hover{opacity:.88;}
+.html-editor-body{display:none;padding:12px 20px 16px;}
+.html-editor-body.show{display:block;}
+.html-editor-ta{width:100%;min-height:160px;background:#0F0B1F;color:#A78BFF;border:1.5px solid var(--border);border-radius:8px;padding:12px 14px;font-family:'Consolas','Courier New',monospace;font-size:12px;line-height:1.7;outline:none;resize:vertical;tab-size:2;}
+.html-editor-ta:focus{border-color:var(--green);}
+.html-editor-note{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.6;}
+
+/* Layout Picker Pills */
+.layout-picker-wrap{padding:12px 20px;border-bottom:1.5px solid var(--border);background:var(--card);}
+.layout-picker-label{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:7px;}
+.layout-pills{display:flex;gap:5px;flex-wrap:wrap;}
+.layout-pill{padding:4px 10px;border-radius:18px;border:1.5px solid var(--border);background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:11px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:4px;white-space:nowrap;}
+.layout-pill:hover{border-color:var(--green);color:var(--green);}
+.layout-pill.active{background:var(--green);color:#fff;border-color:var(--green);}
+
+/* Slide Fields */
+.ppt-fields-wrap{padding:16px 20px;flex:1;}
+.ppt-fields-title{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:7px;}
+.ppt-fields-title::after{content:'';flex:1;height:1.5px;background:var(--border);}
+.ppt-field-group{margin-bottom:11px;}
+.ppt-field-group label{font-size:11px;color:var(--muted);font-weight:600;display:block;margin-bottom:4px;}
+.ppt-field-group input[type=text],.ppt-field-group textarea{width:100%;background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:8px 11px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;transition:border-color .2s;resize:vertical;}
+.ppt-field-group input[type=text]:focus,.ppt-field-group textarea:focus{border-color:var(--green);}
+.ppt-field-group textarea{min-height:80px;line-height:1.6;}
+.ppt-two-col-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+/* ── Props Panel (right) ── */
+.ppt-props-panel{background:var(--card);border-left:1.5px solid var(--border);overflow-y:auto;padding:12px;}
+.ppt-props-panel::-webkit-scrollbar{width:4px;}
+.ppt-props-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.prop-sec{margin-bottom:16px;}
+.prop-sec-title{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.prop-sec-title::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* Font Controls */
+.font-controls{display:flex;flex-direction:column;gap:7px;}
+.font-sel{width:100%;background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:6px 9px;border-radius:7px;font-size:12px;outline:none;cursor:pointer;}
+.font-sel:focus{border-color:var(--green);}
+.font-size-row{display:flex;align-items:center;gap:6px;}
+.font-size-label{font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap;}
+.font-size-sel{flex:1;background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:5px 7px;border-radius:7px;font-size:12px;outline:none;cursor:pointer;}
+.font-size-sel:focus{border-color:var(--green);}
+.font-preview-strip{background:var(--surface);border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;color:var(--text);text-align:center;line-height:1.4;min-height:36px;display:flex;align-items:center;justify-content:center;}
+
+/* Theme Swatches */
+.theme-swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+.theme-swatch{border-radius:7px;aspect-ratio:16/9;cursor:pointer;border:2.5px solid transparent;transition:all .18s;position:relative;overflow:hidden;}
+.theme-swatch.active{border-color:#FFFFFF;box-shadow:0 0 0 2px var(--green);}
+.theme-swatch:hover{transform:scale(1.06);}
+.theme-swatch-label{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-family:'Syne',sans-serif;font-size:7px;font-weight:700;color:rgba(255,255,255,0.9);text-shadow:0 1px 3px rgba(0,0,0,0.6);}
+
+/* Templates Grid */
+.templates-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:320px;overflow-y:auto;}
+.templates-grid::-webkit-scrollbar{width:3px;}
+.templates-grid::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.template-card{border-radius:7px;aspect-ratio:16/9;cursor:pointer;border:2px solid var(--border);transition:all .18s;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;}
+.template-card:hover{border-color:var(--green);transform:scale(1.04);box-shadow:0 4px 14px var(--shadow);}
+.template-card-label{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);text-align:center;font-family:'Syne',sans-serif;font-size:7px;font-weight:700;color:#fff;padding:3px 4px;line-height:1.3;}
+
+/* Prop Actions */
+.prop-action-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.prop-btn{background:var(--surface);border:1.5px solid var(--border);color:var(--text);padding:7px 8px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:11px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:4px;font-weight:500;}
+.prop-btn:hover{border-color:var(--green);color:var(--green);background:var(--tag-g);}
+.prop-btn.danger{color:var(--rose);}
+.prop-btn.danger:hover{border-color:var(--rose);background:var(--ltrose);}
+
+/* Notes textarea */
+.ppt-notes-ta{width:100%;background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:7px 9px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:11px;outline:none;resize:vertical;min-height:70px;line-height:1.6;transition:border-color .2s;}
+.ppt-notes-ta:focus{border-color:var(--green);}
+
+/* Slide info strip */
+.slide-info-strip{background:var(--surface);border:1.5px solid var(--border);border-radius:7px;padding:7px 10px;margin-bottom:7px;}
+.slide-info-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;}
+.slide-info-row span{color:var(--muted);}
+.slide-info-row strong{font-family:'Syne',sans-serif;color:var(--text);}
+
+/* Fb save status */
+.ppt-fb-save-msg{display:none;padding:8px 12px;border-radius:7px;font-size:11px;font-weight:600;margin:0 20px 8px;}
+.ppt-fb-save-ok{background:var(--tag-g);color:var(--green);border:1.5px solid rgba(88,67,212,.28);}
+.ppt-fb-save-err{background:var(--tag-r);color:var(--rose);border:1.5px solid rgba(150,23,137,.28);}
+
+/* Empty state */
+.ppt-empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:40px 20px;text-align:center;}
+.ppt-empty-icon{font-size:48px;margin-bottom:12px;opacity:.5;}
+.ppt-empty-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text);margin-bottom:6px;}
+.ppt-empty-sub{font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:16px;}
+
+/* Export msg */
+.ppt-export-msg{display:none;padding:8px 12px;border-radius:7px;font-size:11px;margin:0 10px;}
+.ppt-export-ok{background:var(--tag-g);color:var(--green);border:1.5px solid rgba(88,67,212,.28);}
+.ppt-export-err{background:var(--tag-r);color:var(--rose);border:1.5px solid rgba(150,23,137,.28);}
+
+/* ─── ANIMATIONS ─── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.an{animation:fadeUp .38s ease both;}
+.d1{animation-delay:.04s}.d2{animation-delay:.09s}.d3{animation-delay:.14s}
+
+/* ─── RESPONSIVE ─── */
+@media(max-width:1024px){.ppt-workspace{grid-template-columns:160px 1fr 210px;}}
+@media(max-width:860px){
+  header{padding:11px 13px;flex-direction:column;gap:9px;}
+  .dash-nav{padding:0 13px;}
+  .main{padding:14px 11px;}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);}
+  .chart-row{grid-template-columns:1fr;}
+  .fmt-grid{grid-template-columns:1fr;}
+  .sync-methods-grid{grid-template-columns:1fr!important;}
+  .fb-inputs{flex-direction:column;}
+  .fb-inputs input{min-width:unset;}
+  .ppt-workspace{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;}
+  .ppt-slides-panel{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:130px;border-right:none;border-bottom:1.5px solid var(--border);}
+  .ppt-props-panel{border-left:none;border-top:1.5px solid var(--border);}
+}
+
+
+/* ═══════════════════════════════════════════
+   PPT CREATOR — FULL STYLES
+═══════════════════════════════════════════ */
+.ppt-dash{background:var(--bg);min-height:calc(100vh - 100px);}
+
+/* Toolbar */
+.ppt-toolbar{background:var(--card);border-bottom:1.5px solid var(--border);padding:9px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;box-shadow:0 2px 8px var(--shadow);position:sticky;top:100px;z-index:100;}
+.ppt-toolbar-left{display:flex;align-items:center;gap:8px;flex:1;min-width:0;}
+.ppt-pres-title{background:transparent;border:1.5px solid transparent;color:var(--text);padding:5px 9px;border-radius:7px;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;min-width:160px;max-width:260px;transition:border-color .2s;outline:none;}
+.ppt-pres-title:hover,.ppt-pres-title:focus{border-color:var(--border);background:var(--input-bg);}
+.ppt-slide-count-badge{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:3px 10px;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap;}
+.ppt-toolbar-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.ppt-month-sel-wrap{display:flex;align-items:center;gap:4px;background:var(--surface);border:1.5px solid var(--border);border-radius:7px;padding:3px 7px;}
+.ppt-hdr-sel{background:transparent;border:none;color:var(--text);font-family:'DM Sans',sans-serif;font-size:12px;outline:none;cursor:pointer;}
+.btn-ppt-add{background:var(--surface);color:var(--green);border:1.5px solid var(--green);padding:6px 12px;border-radius:7px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:4px;white-space:nowrap;}
+.btn-ppt-add:hover{background:var(--green);color:#fff;}
+.ppt-layout-pick{background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:6px 9px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;outline:none;max-width:170px;}
+.btn-ppt-save-update{background:linear-gradient(135deg,#35297F,#5843D4);color:#fff;border:none;padding:7px 14px;border-radius:7px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:5px;box-shadow:0 3px 10px rgba(88,67,212,.3);white-space:nowrap;}
+.btn-ppt-save-update:hover{transform:translateY(-1px);box-shadow:0 5px 16px rgba(88,67,212,.4);}
+.btn-ppt-save-update:disabled{opacity:.6;cursor:not-allowed;transform:none;}
+.btn-ppt-export{background:linear-gradient(135deg,#961789,#C5208A);color:#fff;border:none;padding:7px 14px;border-radius:7px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:5px;box-shadow:0 3px 10px rgba(150,23,137,.3);white-space:nowrap;}
+.btn-ppt-export:hover{transform:translateY(-1px);}
+
+.ppt-save-bar{padding:8px 20px;font-size:12px;font-weight:600;text-align:center;}
+.ppt-save-bar.ok{background:var(--tag-g);color:var(--green);border-bottom:1.5px solid rgba(88,67,212,.2);}
+.ppt-save-bar.err{background:var(--tag-r);color:var(--rose);border-bottom:1.5px solid rgba(150,23,137,.2);}
+
+.ppt-export-msg{display:none;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:600;}
+.ppt-export-ok{background:var(--tag-g);color:var(--green);}
+.ppt-export-err{background:var(--tag-r);color:var(--rose);}
+
+/* Import/Sync Strip */
+.ppt-import-strip{background:var(--card);border-bottom:1.5px solid var(--border);padding:8px 16px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;}
+.ppt-import-label{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-right:5px;}
+.ppt-import-left,.ppt-import-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.btn-ppt-connect{background:var(--green);color:#fff;border:none;padding:6px 13px;border-radius:7px;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .18s;}
+.btn-ppt-connect:hover{background:var(--dkgreen);}
+.btn-ppt-disconnect{background:var(--tag-r);color:var(--rose);border:1.5px solid rgba(150,23,137,.3);padding:6px 12px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:11px;cursor:pointer;}
+.ppt-sync-status{font-size:11px;color:var(--muted);background:var(--surface);border:1.5px solid var(--border);border-radius:6px;padding:5px 10px;min-width:120px;}
+.ppt-countdown{font-family:'Syne',sans-serif;font-weight:700;font-size:10px;color:var(--green);background:var(--tag-g);padding:3px 8px;border-radius:8px;border:1px solid rgba(88,67,212,.22);}
+.ppt-drop-zone{border:2px dashed var(--border);border-radius:7px;padding:6px 14px;cursor:pointer;font-size:11px;color:var(--muted);background:var(--sub);transition:all .2s;position:relative;display:flex;align-items:center;gap:5px;}
+.ppt-drop-zone:hover,.ppt-drop-zone.over{border-color:var(--green);background:var(--tag-g);color:var(--green);}
+.ppt-import-msg{font-size:11px;font-weight:600;padding:4px 10px;border-radius:5px;display:none;}
+.ppt-import-msg.ok{background:var(--tag-g);color:var(--green);display:block;}
+.ppt-import-msg.err{background:var(--tag-r);color:var(--rose);display:block;}
+
+/* Workspace */
+.ppt-workspace{display:grid;grid-template-columns:185px 1fr 230px;height:calc(100vh - 190px);overflow:hidden;}
+
+/* Slides Panel */
+.ppt-slides-panel{background:var(--surface);border-right:1.5px solid var(--border);overflow-y:auto;padding:8px 7px;display:flex;flex-direction:column;gap:6px;}
+.ppt-slides-panel::-webkit-scrollbar{width:4px;}
+.ppt-slides-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.ppt-slide-thumb{background:var(--card);border:2px solid var(--border);border-radius:7px;padding:5px;cursor:pointer;transition:all .18s;position:relative;}
+.ppt-slide-thumb:hover{border-color:var(--green);transform:translateX(2px);}
+.ppt-slide-thumb.active{border-color:var(--green);box-shadow:0 3px 10px rgba(88,67,212,.25);}
+.ppt-slide-thumb.dragging{opacity:.35;}
+.ppt-slide-thumb.drag-over{border-color:var(--rose);}
+.ppt-thumb-num{position:absolute;top:4px;left:4px;font-family:'Syne',sans-serif;font-size:8px;font-weight:700;color:var(--muted);background:var(--surface);border-radius:3px;padding:1px 4px;border:1px solid var(--border);}
+.ppt-thumb-preview{width:100%;aspect-ratio:16/9;border-radius:4px;overflow:hidden;margin-top:3px;position:relative;}
+.ppt-thumb-lbl{font-size:8px;font-weight:600;color:var(--muted);text-align:center;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* Editor Area */
+.ppt-editor-area{display:flex;flex-direction:column;background:var(--surface);overflow:hidden;}
+.ppt-canvas-header{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;background:var(--card);border-bottom:1.5px solid var(--border);flex-shrink:0;}
+.ppt-canvas-label{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);}
+.ppt-canvas-tools{display:flex;gap:6px;align-items:center;}
+.ppt-canvas-tool-btn{background:var(--surface);border:1.5px solid var(--border);color:var(--text);padding:5px 11px;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:11px;cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:5px;}
+.ppt-canvas-tool-btn:hover{border-color:var(--green);color:var(--green);background:var(--tag-g);}
+.ppt-canvas-tool-btn.danger{color:var(--rose);}
+.ppt-canvas-tool-btn.danger:hover{border-color:var(--rose);background:var(--ltrose);}
+.ppt-canvas-wrap{flex-shrink:0;display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden;background:var(--surface);}
+
+/* THE SLIDE CANVAS - 16:9 */
+.ppt-canvas{width:100%;max-width:680px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 6px 28px rgba(0,0,0,.3),0 0 0 1.5px var(--border);position:relative;background:#1E1B4B;user-select:none;container-type:size;}
+.ppt-canvas-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.4);font-family:'DM Sans',sans-serif;font-size:14px;}
+
+/* ─── SLIDE BACKGROUND LAYER ─── */
+.slide-bg{position:absolute;inset:0;pointer-events:none;}
+
+/* ─── TEXT BOX SYSTEM ─── */
+.ppt-textbox{position:absolute;cursor:move;outline:none;min-width:60px;min-height:30px;}
+.ppt-textbox.selected{outline:none;}
+.ppt-textbox-border{position:absolute;inset:-2px;border:2px solid #A78BFF;border-radius:2px;pointer-events:none;display:none;}
+.ppt-textbox.selected .ppt-textbox-border{display:block;}
+
+/* Resize handles */
+.ppt-resize-handle{position:absolute;width:9px;height:9px;background:#A78BFF;border:1.5px solid #fff;border-radius:50%;z-index:10;display:none;}
+.ppt-textbox.selected .ppt-resize-handle{display:block;}
+/* 8 handles: nw n ne e se s sw w */
+.ppt-resize-handle.nw{top:-5px;left:-5px;cursor:nw-resize;}
+.ppt-resize-handle.n {top:-5px;left:50%;transform:translateX(-50%);cursor:n-resize;}
+.ppt-resize-handle.ne{top:-5px;right:-5px;cursor:ne-resize;}
+.ppt-resize-handle.e {top:50%;right:-5px;transform:translateY(-50%);cursor:e-resize;}
+.ppt-resize-handle.se{bottom:-5px;right:-5px;cursor:se-resize;}
+.ppt-resize-handle.s {bottom:-5px;left:50%;transform:translateX(-50%);cursor:s-resize;}
+.ppt-resize-handle.sw{bottom:-5px;left:-5px;cursor:sw-resize;}
+.ppt-resize-handle.w {top:50%;left:-5px;transform:translateY(-50%);cursor:w-resize;}
+
+/* Delete handle on textbox */
+.ppt-textbox-delete{position:absolute;top:-12px;right:-12px;width:20px;height:20px;background:var(--rose);border:2px solid #fff;border-radius:50%;color:#fff;font-size:11px;font-weight:700;cursor:pointer;display:none;align-items:center;justify-content:center;z-index:20;line-height:1;}
+.ppt-textbox.selected .ppt-textbox-delete{display:flex;}
+.ppt-textbox-delete:hover{background:#B01070;}
+
+/* Text content area inside box */
+.ppt-textbox-content{width:100%;height:100%;outline:none;overflow:hidden;word-wrap:break-word;white-space:pre-wrap;line-height:1.4;caret-color:#fff;}
+.ppt-textbox-content:empty:before{content:attr(data-placeholder);opacity:.45;pointer-events:none;}
+
+/* Textbox type label */
+.ppt-textbox-type-badge{position:absolute;top:-18px;left:0;font-size:8px;font-family:'Syne',sans-serif;font-weight:700;color:#A78BFF;text-transform:uppercase;letter-spacing:.5px;pointer-events:none;display:none;white-space:nowrap;}
+.ppt-textbox.selected .ppt-textbox-type-badge{display:block;}
+
+/* Selection overlay guide lines */
+.ppt-guide{position:absolute;background:rgba(167,139,255,.4);pointer-events:none;z-index:5;}
+.ppt-guide.h{height:1px;left:0;right:0;}
+.ppt-guide.v{width:1px;top:0;bottom:0;}
+
+/* Props Panel */
+.ppt-props-panel{background:var(--card);border-left:1.5px solid var(--border);overflow-y:auto;padding:12px;}
+.ppt-props-panel::-webkit-scrollbar{width:4px;}
+.ppt-props-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.prop-sec{margin-bottom:16px;}
+.prop-sec-title{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.prop-sec-title::after{content:'';flex:1;height:1px;background:var(--border);}
+.prop-month-row{display:flex;gap:5px;}
+.prop-sel{flex:1;background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:6px 8px;border-radius:7px;font-size:12px;outline:none;cursor:pointer;}
+.prop-sel:focus{border-color:var(--green);}
+.prop-month-hint{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.5;}
+.slide-info-strip{background:var(--surface);border:1.5px solid var(--border);border-radius:7px;padding:7px 10px;}
+.slide-info-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;}
+.slide-info-row span{color:var(--muted);}
+.slide-info-row strong{font-family:'Syne',sans-serif;color:var(--text);}
+
+/* Font controls */
+.font-controls{display:flex;flex-direction:column;gap:6px;}
+.font-sel{width:100%;background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:6px 9px;border-radius:7px;font-size:12px;outline:none;cursor:pointer;}
+.font-sel:focus{border-color:var(--green);}
+.font-size-row{display:flex;align-items:center;gap:5px;}
+.font-size-label{font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap;}
+.font-size-sel{flex:1;background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:5px 7px;border-radius:7px;font-size:12px;outline:none;cursor:pointer;}
+.ppt-style-btn{width:30px;height:30px;background:var(--surface);border:1.5px solid var(--border);color:var(--text);border-radius:5px;cursor:pointer;font-size:13px;transition:all .15s;display:flex;align-items:center;justify-content:center;}
+.ppt-style-btn:hover{border-color:var(--green);color:var(--green);}
+.ppt-style-btn.active{background:var(--green);color:#fff;border-color:var(--green);}
+.btn-add-textbox{background:var(--surface);border:1.5px dashed var(--green);color:var(--green);padding:7px 10px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .18s;width:100%;justify-content:center;}
+.btn-add-textbox:hover{background:var(--tag-g);}
+
+/* Theme Swatches */
+.theme-swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+.theme-swatch{border-radius:6px;aspect-ratio:16/9;cursor:pointer;border:2.5px solid transparent;transition:all .18s;position:relative;overflow:hidden;}
+.theme-swatch.active{border-color:#fff;box-shadow:0 0 0 2px var(--green);}
+.theme-swatch:hover{transform:scale(1.05);}
+.theme-swatch-label{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:7px;font-weight:700;color:rgba(255,255,255,.9);text-shadow:0 1px 3px rgba(0,0,0,.6);}
+
+/* Templates Grid */
+.templates-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:280px;overflow-y:auto;}
+.templates-grid::-webkit-scrollbar{width:3px;}
+.templates-grid::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.template-card{border-radius:6px;aspect-ratio:16/9;cursor:pointer;border:2px solid var(--border);transition:all .18s;position:relative;overflow:hidden;background:var(--surface);display:flex;flex-direction:column;}
+.template-card:hover{border-color:var(--green);transform:scale(1.05);box-shadow:0 4px 12px var(--shadow);}
+.template-card-svg{flex:1;display:flex;overflow:hidden;}
+.template-card-svg svg{width:100%;height:100%;display:block;}
+.template-card-label{background:rgba(0,0,0,.72);text-align:center;font-size:7.5px;font-weight:700;color:#fff;padding:3px 4px;line-height:1.3;flex-shrink:0;}
+
+/* Prop action grid */
+.prop-action-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.prop-btn{background:var(--surface);border:1.5px solid var(--border);color:var(--text);padding:6px 8px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:11px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:4px;}
+.prop-btn:hover{border-color:var(--green);color:var(--green);background:var(--tag-g);}
+.prop-btn.danger:hover{border-color:var(--rose);color:var(--rose);background:var(--ltrose);}
+
+/* Notes */
+.ppt-notes-ta{width:100%;background:var(--input-bg);border:1.5px solid var(--border);color:var(--text);padding:7px 9px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:11px;outline:none;resize:vertical;min-height:65px;line-height:1.6;transition:border-color .2s;}
+.ppt-notes-ta:focus{border-color:var(--green);}
+
+/* ─── PPT TEMPLATE VISUAL LAYOUTS ─── */
+/* These are CSS-only slide layout previews */
+.ppt-tpl-wrap{width:100%;height:100%;position:relative;overflow:hidden;}
+
+@media(max-width:1100px){.ppt-workspace{grid-template-columns:160px 1fr 200px;}}
+@media(max-width:860px){
+  .ppt-workspace{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;}
+  .ppt-slides-panel{flex-direction:row;overflow-x:auto;max-height:110px;border-right:none;border-bottom:1.5px solid var(--border);}
+  .ppt-props-panel{border-left:none;border-top:1.5px solid var(--border);}
+}
+
+
+/* ═══════════════════════════════════
+   HTML SLIDE EDITOR PANEL
+═══════════════════════════════════ */
+.ppt-html-editor-panel {
+  background: var(--card);
+  border-top: 2px solid var(--green);
+  flex-shrink: 0;
+}
+.ppt-html-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--border);
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ppt-html-editor-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ppt-html-editor-icon {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--green);
+  font-family: 'Consolas','Courier New',monospace;
+}
+.ppt-html-editor-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: .8px;
+}
+.ppt-html-editor-hint {
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--sub);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 8px;
+}
+.ppt-html-editor-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.btn-html-ed {
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-family: 'Syne', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .15s;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.btn-html-ed:hover { border-color: var(--green); color: var(--green); background: var(--tag-g); }
+.btn-html-format  { color: var(--muted); }
+.btn-html-preview { }
+.btn-html-preview.active { background: var(--green); color: #fff; border-color: var(--green); }
+.btn-html-apply   { background: var(--green); color: #fff; border-color: var(--green); box-shadow: 0 2px 8px rgba(88,67,212,.25); }
+.btn-html-apply:hover { background: var(--dkgreen); }
+.btn-html-copy    { }
+.btn-html-reset   { color: var(--rose); }
+.btn-html-reset:hover { border-color: var(--rose); background: var(--ltrose); color: var(--rose); }
+.btn-html-toggle  { font-size: 12px; }
+
+.ppt-html-editor-body {
+  display: flex;
+  flex-direction: column;
+}
+.ppt-html-editor-cols {
+  display: flex;
+  height: 220px;
+  overflow: hidden;
+}
+.ppt-html-editor-left {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+  border-right: 1.5px solid var(--border);
+}
+.ppt-html-line-nums {
+  background: #0A0718;
+  color: #4A3D7A;
+  font-family: 'Consolas','Courier New',monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 12px 8px;
+  text-align: right;
+  user-select: none;
+  min-width: 36px;
+  overflow: hidden;
+  border-right: 1px solid #1C1440;
+  flex-shrink: 0;
+}
+.ppt-html-ta {
+  flex: 1;
+  background: #0D0A1E;
+  color: #C4B5FD;
+  border: none;
+  outline: none;
+  font-family: 'Consolas','Courier New',monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 12px 14px;
+  resize: none;
+  tab-size: 2;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-y: auto;
+  caret-color: #A78BFF;
+}
+.ppt-html-ta::selection { background: rgba(167,139,255,.3); }
+.ppt-html-ta:focus { outline: none; }
+.ppt-html-editor-preview-col {
+  width: 340px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1.5px solid var(--border);
+}
+.ppt-html-preview-label {
+  font-family: 'Syne', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+.ppt-html-preview-frame {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  background: #1E1B4B;
+}
+.ppt-html-preview-frame > div {
+  width: 100%;
+  height: 100%;
+  transform-origin: top left;
+}
+.ppt-html-editor-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 12px;
+  background: #0D0A1E;
+  border-top: 1px solid #1C1440;
+  font-family: 'Consolas','Courier New',monospace;
+  font-size: 10px;
+  color: #4A3D7A;
+}
+.ppt-html-status-ok  { color: #4ADE80; margin-left: auto; }
+.ppt-html-status-err { color: #F87171; margin-left: auto; }
+
+/* Collapsed state */
+.ppt-html-editor-body.collapsed { display: none; }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📊</div>
+    <div>
+      <h1>Work Estimation Dashboard</h1>
+      <div class="hdr-sub">Page Build &amp; Edit Tracker</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="sync-badge"><span class="sync-dot off" id="syncDot"></span><span id="syncLabel">Not syncing</span></div>
+    <span class="hdr-lbl" id="monthLbl">Month:</span>
+    <select class="hdr-sel" id="monthSelect" onchange="switchMonth()"></select>
+    <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙 Dark</button>
+  </div>
+</header>
+
+<nav class="dash-nav">
+  <button class="dash-tab active" id="tabWork" onclick="switchDashboard('work')">
+    <span class="tab-icon">📊</span> Work Dashboard
+  </button>
+  <button class="dash-tab" id="tabPPT" onclick="switchDashboard('ppt')">
+    <span class="tab-icon">🎨</span> PPT Creator
+    <span class="tab-badge">NEW</span>
+  </button>
+</nav>
+
+<!-- ═══════════════════════ WORK DASHBOARD ═══════════════════════ -->
+<div class="main" id="workDashboard">
+  <div class="fb-config-banner an" id="fbConfigBanner">
+    <div class="fb-icon">🔥</div>
+    <div class="fb-text" style="flex:1">
+      <h4>Firebase Setup Required — Paste Your Config Below</h4>
+      <p>Enter your Firebase project credentials to enable real-time cloud sync for all team members. You only need to do this once — values are saved in your browser.</p>
+      <div class="fb-inputs">
+        <input type="text" id="fbApiKey"     placeholder="apiKey  (e.g. AIzaSy...)" autocomplete="off">
+        <input type="text" id="fbAuthDomain" placeholder="authDomain  (e.g. myapp.firebaseapp.com)" autocomplete="off">
+        <input type="text" id="fbProjectId"  placeholder="projectId  (e.g. my-project-id)" autocomplete="off">
+      </div>
+      <button class="btn-fb-save" onclick="saveFbConfig()">🔗 Connect to Firebase</button>
+      <div class="fb-status" id="fbStatus"></div>
+    </div>
+  </div>
+  <div class="kpi-grid an d1" id="kpiRow"></div>
+  <div class="chart-row an d2">
+    <div class="chart-card">
+      <div class="stitle"><span class="dot" style="background:#5B2C8E"></span>Page Build — Calculated Hours per Person</div>
+      <div class="chart-inner"><canvas id="buildChart"></canvas></div>
+      <div class="total-pages-strip">
+        <span class="tp-label">📄 Total Build Pages</span>
+        <span class="tp-val" id="buildTotalPages">0</span>
+        <span class="tp-unit">pages across all members</span>
+      </div>
+      <div class="chart-legend" id="buildLegend"></div>
+    </div>
+    <div class="chart-card">
+      <div class="stitle"><span class="dot" style="background:#961789"></span>Page Edit — Hours Distribution</div>
+      <div class="chart-inner"><canvas id="editChart"></canvas></div>
+      <div class="total-pages-strip">
+        <span class="tp-label">📝 Total Edit Pages</span>
+        <span class="tp-val" id="editTotalPages">0</span>
+        <span class="tp-unit">pages across all members</span>
+      </div>
+      <div class="chart-legend" id="editLegend"></div>
+    </div>
+  </div>
+  <div class="tbl-card an d2">
+    <div class="stitle"><span class="dot" style="background:var(--green)"></span>Summary — Pages &amp; Calculated Hours</div>
+    <table>
+      <thead><tr><th style="width:110px">Person</th><th style="width:85px">Section</th><th style="width:150px">Type</th><th style="width:110px">Fixed Rate</th><th style="width:90px">Pages</th><th>Calculated Hours</th></tr></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+  <div class="sync-card an d3">
+    <h3>🔄 Excel Auto-Sync</h3>
+    <div class="sync-methods-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;">
+      <div>
+        <div class="stitle" style="font-size:13px;margin-bottom:8px;"><span class="dot" style="background:var(--green)"></span>Method 1 — Connect &amp; Auto-Sync</div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6;">Connect your Excel file once. Checks every <strong style="color:var(--text)">5 seconds</strong> for changes.</p>
+        <div class="sync-row">
+          <button class="btn btn-connect" id="connectBtn" onclick="connectFile()">📂 Connect Excel File</button>
+          <button class="btn btn-disconnect" id="disconnectBtn" style="display:none" onclick="disconnectFile()">✕ Disconnect</button>
+          <div class="sync-status-bar" id="syncStatusBar"><span>No file connected</span></div>
+          <span class="countdown" id="countdown" style="display:none"></span>
+        </div>
+        <div id="apiWarning" style="display:none;font-size:12px;color:var(--rose);background:var(--tag-r);border-radius:7px;padding:8px 12px;margin-top:6px;border:1px solid rgba(150,23,137,.25);">⚠️ Your browser does not support the File System Access API. Please use Method 2, or open in Chrome / Edge.</div>
+      </div>
+      <div>
+        <div class="stitle" style="font-size:13px;margin-bottom:8px;"><span class="dot" style="background:var(--rose)"></span>Method 2 — Manual Upload</div>
+        <div class="drop-zone" id="dropZone" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+          <input type="file" accept=".xlsx,.xls,.csv" onchange="onFileSelect(event)">
+          <div class="drop-icon">📂</div>
+          <div class="drop-text">Click to browse or drag &amp; drop</div>
+          <div class="drop-sub">Supports .xlsx, .xls, .csv</div>
+        </div>
+        <div class="import-msg msg-ok" id="importOk"></div>
+        <div class="import-msg msg-err" id="importErr"></div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="fmt-guide">
+      <strong>📋 Expected Excel Format</strong>
+      <div class="fmt-grid">
+        <div class="fmt-col"><b>Page Build</b><br>Columns: Type | Ramesh | Parivallal | Srinadh | Vigneswari | Krishna<br>Rows: Complex | Moderate | Simple</div>
+        <div class="fmt-col"><b>Page Edit</b><br>Columns: Type | Ramesh | Parivallal | Srinadh | Vigneswari | Krishna<br>Rows: Complex | Moderate | Simple</div>
+      </div>
+    </div>
+  </div>
+  <div class="entry-panel an d3">
+    <h3>✏️ Monthly Page Count Entry</h3>
+    <div class="stitle" style="font-size:12px;margin-bottom:7px;"><span class="dot" style="background:var(--green)"></span>Fixed Estimation Rates — Read Only</div>
+    <div class="rate-legend">
+      <div class="rl"><span class="badge bg">Complex Build</span><strong>2.5</strong> hrs</div>
+      <div class="rl"><span class="badge bg">Moderate Build</span><strong>2.0</strong> hrs</div>
+      <div class="rl"><span class="badge bg">Simple Build</span><strong>1.5</strong> hrs</div>
+      <div class="rl"><span class="badge br">Complex Edit</span><strong>1.0</strong> hr</div>
+      <div class="rl"><span class="badge br">Moderate Edit</span><strong>0.75</strong> hr</div>
+      <div class="rl"><span class="badge br">Simple Edit</span><strong>0.5</strong> hr</div>
+    </div>
+    <div class="month-row">
+      <div><label>Month</label>
+        <select id="entryMonth" onchange="onEntryMonthChange()">
+          <option>January</option><option>February</option><option>March</option>
+          <option>April</option><option>May</option><option>June</option>
+          <option>July</option><option>August</option><option>September</option>
+          <option>October</option><option>November</option><option>December</option>
+        </select>
+      </div>
+      <div><label>Year</label><input type="number" id="entryYear" value="2026" min="2020" max="2099" style="width:80px" onchange="onEntryMonthChange()"></div>
+    </div>
+    <div class="ptabs" id="personTabs"></div>
+    <div class="add-member-panel" id="addMemberPanel">
+      <div class="amp-title">➕ Add New Team Member</div>
+      <div class="amp-row">
+        <div><label>Member Name</label>
+          <input type="text" id="newMemberName" placeholder="e.g. Aravind" maxlength="40" onkeydown="if(event.key==='Enter')confirmAddMember()">
+        </div>
+      </div>
+      <div class="amp-error" id="ampError"></div>
+      <div class="amp-actions">
+        <button class="btn-amp-confirm" onclick="confirmAddMember()">✅ Add Member</button>
+        <button class="btn-amp-template" onclick="downloadTeamTemplate()">📥 Download Excel Template</button>
+        <button class="btn-amp-cancel" onclick="hideAddMember()">Cancel</button>
+      </div>
+      <div class="amp-note">💡 <strong>Excel Template:</strong> Downloads a pre-formatted Excel file with all current team members.</div>
+    </div>
+    <div id="personForms"></div>
+    <button class="btn btn-save" onclick="saveAllData()">💾 Save &amp; Update Dashboard</button>
+    <div class="save-msg" id="saveMsg"></div>
+  </div>
+</div>
+
+
+
+<!-- ═══════════════════════ PPT CREATOR ═══════════════════════ -->
+<div id="pptDashboard" class="ppt-dash" style="display:none">
+
+  <!-- TOOLBAR -->
+  <div class="ppt-toolbar">
+    <div class="ppt-toolbar-left">
+      <input type="text" class="ppt-pres-title" id="pptPresTitle" value="My Presentation" placeholder="Presentation title…">
+      <span class="ppt-slide-count-badge" id="pptSlideCount">0 slides</span>
+    </div>
+    <div class="ppt-toolbar-right">
+      <!-- Month/Year for data entry -->
+      <div class="ppt-month-sel-wrap" title="Select month for this data">
+        <select class="ppt-hdr-sel" id="pptMonthSel">
+          <option>January</option><option>February</option><option>March</option>
+          <option>April</option><option>May</option><option>June</option>
+          <option>July</option><option>August</option><option>September</option>
+          <option>October</option><option>November</option><option>December</option>
+        </select>
+        <select class="ppt-hdr-sel" id="pptYearSel" style="width:72px"></select>
+      </div>
+      <select class="ppt-layout-pick" id="pptLayoutPick">
+        <option value="title_slide">🏠 Title Slide</option>
+        <option value="title_content" selected>📝 Title + Content</option>
+        <option value="two_content">⬜⬜ Two Content</option>
+        <option value="comparison">⚖ Comparison</option>
+        <option value="title_only">🔲 Title Only</option>
+        <option value="section_header">📑 Section Header</option>
+        <option value="blank">⬛ Blank</option>
+        <option value="content_caption">🖼 Content + Caption</option>
+        <option value="picture_caption">📷 Picture + Caption</option>
+      </select>
+      <button class="btn-ppt-add" onclick="pptAddSlide()">＋ Add Slide</button>
+      <button class="btn-ppt-save-update" id="pptSaveUpdateBtn" onclick="pptSaveAndUpdate()">💾 Save &amp; Update</button>
+      <div class="ppt-export-msg" id="pptExportMsg"></div>
+      <button class="btn-ppt-export" onclick="pptExport()">📥 Export PPTX</button>
+    </div>
+  </div>
+
+  <!-- Save message bar -->
+  <div class="ppt-save-bar" id="pptSaveBar" style="display:none"></div>
+
+  <!-- Import/Sync strip -->
+  <div class="ppt-import-strip">
+    <div class="ppt-import-left">
+      <span class="ppt-import-label">🔄 PPT Auto-Sync</span>
+      <button class="btn-ppt-connect" id="pptConnectBtn" onclick="pptConnectFile()">📂 Connect .pptx File</button>
+      <button class="btn-ppt-disconnect" id="pptDisconnectBtn" style="display:none" onclick="pptDisconnectFile()">✕ Disconnect</button>
+      <div class="ppt-sync-status" id="pptSyncStatus">No file connected</div>
+      <span class="ppt-countdown" id="pptCountdown" style="display:none"></span>
+    </div>
+    <div class="ppt-import-right">
+      <span class="ppt-import-label">📁 Import PPTX</span>
+      <div class="ppt-drop-zone" id="pptDropZone" ondragover="pptDragOver(event)" ondragleave="pptDragLeave(event)" ondrop="pptDropFile(event)">
+        <input type="file" accept=".pptx,.ppt" onchange="pptFileSelect(event)" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%">
+        <span>📥 Drop .pptx or click to browse</span>
+      </div>
+      <div class="ppt-import-msg" id="pptImportMsg"></div>
+    </div>
+  </div>
+
+  <!-- WORKSPACE -->
+  <div class="ppt-workspace">
+
+    <!-- LEFT: Slide Panel -->
+    <div class="ppt-slides-panel" id="pptSlideList"></div>
+
+    <!-- CENTER: Canvas Editor -->
+    <div class="ppt-editor-area">
+      <div class="ppt-canvas-header">
+        <span class="ppt-canvas-label">🎨 Slide Canvas — Click text to select, drag to move, resize handles to resize</span>
+        <div class="ppt-canvas-tools">
+          <button class="ppt-canvas-tool-btn" onclick="pptAddTextBox()" title="Add Text Box">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="4" y="12" font-size="10" font-weight="bold">T</text></svg>
+            Add Text Box
+          </button>
+          <button class="ppt-canvas-tool-btn danger" onclick="pptDeleteSelected()" id="pptDeleteBoxBtn" title="Delete selected box" style="display:none">🗑 Delete Box</button>
+        </div>
+      </div>
+      <div class="ppt-canvas-wrap" id="pptCanvasWrap">
+        <div class="ppt-canvas" id="pptCanvas">
+          <div class="ppt-canvas-placeholder">Add or select a slide to start editing</div>
+        </div>
+      </div>
+
+      <!-- ─── HTML EDITOR PANEL (below canvas) ─── -->
+      <div class="ppt-html-editor-panel" id="pptHtmlEditorPanel">
+        <div class="ppt-html-editor-bar">
+          <div class="ppt-html-editor-bar-left">
+            <span class="ppt-html-editor-icon">⟨/⟩</span>
+            <span class="ppt-html-editor-title">HTML Slide Editor</span>
+            <span class="ppt-html-editor-hint" id="pptHtmlHint">Select a slide to edit its HTML source</span>
+          </div>
+          <div class="ppt-html-editor-bar-right">
+            <button class="btn-html-ed btn-html-format" onclick="pptHtmlFormat()" title="Auto-format HTML">⚡ Format</button>
+            <button class="btn-html-ed btn-html-copy" onclick="pptHtmlCopy()" title="Copy HTML to clipboard">📋 Copy</button>
+            <button class="btn-html-ed btn-html-preview" id="btnHtmlPreview" onclick="pptHtmlPreview()" title="Preview HTML in slide">👁 Preview</button>
+            <button class="btn-html-ed btn-html-apply" onclick="pptHtmlApply()" title="Apply HTML to slide">✅ Apply to Slide</button>
+            <button class="btn-html-ed btn-html-reset" onclick="pptHtmlReset()" title="Reset to current slide HTML">↩ Reset</button>
+            <button class="btn-html-ed btn-html-toggle" id="btnHtmlToggle" onclick="pptHtmlToggle()">▲ Hide</button>
+          </div>
+        </div>
+        <div class="ppt-html-editor-body" id="pptHtmlEditorBody">
+          <div class="ppt-html-editor-cols">
+            <div class="ppt-html-editor-left">
+              <div class="ppt-html-line-nums" id="pptHtmlLineNums"></div>
+              <textarea class="ppt-html-ta" id="pptHtmlTa"
+                spellcheck="false" autocomplete="off"
+                placeholder="Select a slide to see and edit its HTML…"
+                oninput="pptHtmlOnInput()"
+                onscroll="pptHtmlSyncScroll(this)"
+                onkeydown="pptHtmlKeydown(event)"></textarea>
+            </div>
+            <div class="ppt-html-editor-preview-col" id="pptHtmlPreviewCol" style="display:none">
+              <div class="ppt-html-preview-label">👁 Live Preview</div>
+              <div class="ppt-html-preview-frame" id="pptHtmlPreviewFrame"></div>
+            </div>
+          </div>
+          <div class="ppt-html-editor-status">
+            <span id="pptHtmlLineCol">Ln 1, Col 1</span>
+            <span id="pptHtmlCharCount">0 chars</span>
+            <span class="ppt-html-status-ok" id="pptHtmlStatusTag">Ready</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Properties Panel -->
+    <div class="ppt-props-panel" id="pptPropsPanel">
+
+      <!-- Month/Year Selector -->
+      <div class="prop-sec">
+        <div class="prop-sec-title">📅 Data Period</div>
+        <div class="prop-month-row">
+          <select class="prop-sel" id="pptPropMonth" onchange="pptMonthChanged()">
+            <option>January</option><option>February</option><option>March</option>
+            <option>April</option><option>May</option><option>June</option>
+            <option>July</option><option>August</option><option>September</option>
+            <option>October</option><option>November</option><option>December</option>
+          </select>
+          <select class="prop-sel" id="pptPropYear" onchange="pptMonthChanged()" style="width:72px"></select>
+        </div>
+        <div class="prop-month-hint" id="pptMonthHint">Select a month to load its slides</div>
+      </div>
+
+      <!-- Slide Info -->
+      <div class="prop-sec">
+        <div class="prop-sec-title">📋 Slide Info</div>
+        <div class="slide-info-strip">
+          <div class="slide-info-row"><span>Slide</span><strong id="pptInfoNum">—</strong></div>
+          <div class="slide-info-row" style="margin-top:4px"><span>Layout</span><strong id="pptInfoLayout">—</strong></div>
+          <div class="slide-info-row" style="margin-top:4px"><span>Text Boxes</span><strong id="pptInfoBoxes">0</strong></div>
+        </div>
+      </div>
+
+      <!-- Font Controls -->
+      <div class="prop-sec" id="propFontSec" style="display:none">
+        <div class="prop-sec-title">🔤 Selected Box Style</div>
+        <div class="font-controls">
+          <select class="font-sel" id="pptBoxFont" onchange="pptUpdateBoxStyle()"></select>
+          <div class="font-size-row">
+            <span class="font-size-label">Size:</span>
+            <select class="font-size-sel" id="pptBoxSize" onchange="pptUpdateBoxStyle()"></select>
+          </div>
+          <div style="display:flex;gap:5px;margin-top:5px;">
+            <button class="ppt-style-btn" id="pptBold" onclick="pptToggleStyle('bold')" title="Bold"><b>B</b></button>
+            <button class="ppt-style-btn" id="pptItalic" onclick="pptToggleStyle('italic')" title="Italic"><i>I</i></button>
+            <button class="ppt-style-btn" id="pptUnderline" onclick="pptToggleStyle('underline')" title="Underline"><u>U</u></button>
+            <input type="color" id="pptBoxColor" onchange="pptUpdateBoxStyle()" title="Text Color" style="width:30px;height:30px;border:1.5px solid var(--border);border-radius:5px;cursor:pointer;background:none;padding:2px;">
+          </div>
+          <!-- Add Text Box button below font controls -->
+          <button class="btn-add-textbox" onclick="pptAddTextBox()" title="Add a new text box to this slide">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="4" y="12" font-size="10" font-weight="bold">T</text></svg>
+            Add Text Box
+          </button>
+        </div>
+      </div>
+
+      <!-- When nothing selected, show add text box -->
+      <div class="prop-sec" id="propAddBoxSec">
+        <div class="prop-sec-title">🔤 Font &amp; Text</div>
+        <div class="font-controls">
+          <select class="font-sel" id="pptGlobalFont" onchange="pptSetGlobalFont()"></select>
+          <div class="font-size-row">
+            <span class="font-size-label">Default Size:</span>
+            <select class="font-size-sel" id="pptGlobalSize" onchange="pptSetGlobalFont()"></select>
+          </div>
+          <button class="btn-add-textbox" onclick="pptAddTextBox()" title="Add a new text box to this slide" style="margin-top:8px">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="4" y="12" font-size="10" font-weight="bold">T</text></svg>
+            ＋ Add Text Box
+          </button>
+        </div>
+      </div>
+
+      <!-- Theme -->
+      <div class="prop-sec">
+        <div class="prop-sec-title">🎨 Background Theme</div>
+        <div class="theme-swatches" id="pptThemeSwatches"></div>
+      </div>
+
+      <!-- Template Layouts -->
+      <div class="prop-sec">
+        <div class="prop-sec-title">📐 Insert Template</div>
+        <div class="templates-grid" id="pptTemplatesGrid"></div>
+      </div>
+
+      <!-- Actions -->
+      <div class="prop-sec">
+        <div class="prop-sec-title">⚙️ Slide Actions</div>
+        <div class="prop-action-grid">
+          <button class="prop-btn" onclick="pptDuplicateSlide()">⊕ Duplicate</button>
+          <button class="prop-btn" onclick="pptMoveSlide(-1)">↑ Move Up</button>
+          <button class="prop-btn" onclick="pptMoveSlide(1)">↓ Move Down</button>
+          <button class="prop-btn danger" onclick="pptDeleteCurrentSlide()">🗑️ Delete</button>
+        </div>
+      </div>
+
+      <!-- Speaker Notes -->
+      <div class="prop-sec">
+        <div class="prop-sec-title">📝 Speaker Notes</div>
+        <textarea class="ppt-notes-ta" id="pptSpeakerNotes" placeholder="Add speaker notes…" oninput="pptSaveNotes()"></textarea>
+      </div>
+
+      <!-- Deck Stats -->
+      <div class="prop-sec">
+        <div class="prop-sec-title">📊 Deck Stats</div>
+        <div class="slide-info-strip">
+          <div class="slide-info-row"><span>Total Slides</span><strong id="statTotal">0</strong></div>
+          <div class="slide-info-row" style="margin-top:4px"><span>With Notes</span><strong id="statNotes">0</strong></div>
+          <div class="slide-info-row" style="margin-top:4px"><span>Theme</span><strong id="statTheme">—</strong></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM OVERLAY -->
+<div class="del-overlay" id="delOverlay" style="display:none">
+  <div class="del-box">
+    <h4>🗑️ Remove Member</h4>
+    <p>Remove <strong id="delName"></strong> from the dashboard?<br>Their recorded data is kept safe — you can re-add them any time.</p>
+    <div class="del-btns">
+      <button class="btn-del-no" onclick="closeDelOverlay()">Cancel</button>
+      <button class="btn-del-yes" id="delYesBtn">Yes, Remove</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ FIREBASE SDK ═══════════ -->
+<script type="module">
+import { initializeApp }          from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getFirestore, doc, getDoc, setDoc, onSnapshot }
+                                  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+window._fbReady=false; window._fbDB=null; window._fbDocRef=null; window._fbUnsub=null;
+window._fbPPTDocRef=null;
+window.initFirebase=function(cfg){
+  try{
+    const app=initializeApp(cfg);
+    const db=getFirestore(app);
+    window._fbDB=db;
+    window._fbDocRef=doc(db,'wed_dashboard','shared_data');window._fbPPTDocRef=doc(db,'wed_dashboard','ppt_slides');
+    window._fbReady=true;
+    return true;
+  }catch(e){console.error('Firebase init error:',e);return false;}
+};
+window.fbLoad=async function(){if(!window._fbReady)return null;try{const snap=await getDoc(window._fbDocRef);return snap.exists()?snap.data().payload:null;}catch(e){console.warn('fbLoad error:',e);return null;}};
+window.fbSave=async function(jsonStr){if(!window._fbReady)return false;try{await setDoc(window._fbDocRef,{payload:jsonStr,updatedAt:Date.now()});return true;}catch(e){console.warn('fbSave error:',e);return false;}};
+
+window._fbPPTDocRef = null;
+window.fbPPTLoad = async function(monthKey) {
+  if(!window._fbReady || !window._fbPPTDocRef) return null;
+  try {
+    const snap = await getDoc(window._fbPPTDocRef);
+    if(!snap.exists()) return null;
+    const data = snap.data();
+    return monthKey ? (data[monthKey] || null) : data;
+  } catch(e) { console.warn('fbPPTLoad error:', e); return null; }
+};
+window.fbPPTSave = async function(monthKey, slidesJson, theme, font, fontSize) {
+  if(!window._fbReady || !window._fbPPTDocRef) return false;
+  try {
+    const snap = await getDoc(window._fbPPTDocRef);
+    const existing = snap.exists() ? snap.data() : {};
+    existing[monthKey] = { slides: slidesJson, theme, font, fontSize, updatedAt: Date.now() };
+    existing['_globalTheme'] = theme;
+    existing['_globalFont'] = font;
+    existing['_globalFontSize'] = fontSize;
+    await setDoc(window._fbPPTDocRef, existing);
+    return true;
+  } catch(e) { console.warn('fbPPTSave error:', e); return false; }
+};
+window.fbPPTSubscribe = function(callback) {
+  if(!window._fbReady || !window._fbPPTDocRef) return;
+  onSnapshot(window._fbPPTDocRef, snap => { if(snap.exists()) callback(snap.data()); });
+};
+
+window.fbSubscribe=function(callback){if(!window._fbReady)return;if(window._fbUnsub)window._fbUnsub();window._fbUnsub=onSnapshot(window._fbDocRef,snap=>{if(snap.exists())callback(snap.data().payload);});};
+// PPT Firebase functions
+window.fbPPTLoad=async function(){if(!window._fbReady||!window._fbPPTDocRef)return null;try{const snap=await getDoc(window._fbPPTDocRef);return snap.exists()?snap.data():null;}catch(e){console.warn('fbPPTLoad error:',e);return null;}};
+window.fbPPTSave=async function(slides,theme,font,fontSz){
+  if(!window._fbReady||!window._fbPPTDocRef)return false;
+  try{
+    await setDoc(window._fbPPTDocRef,{slides:JSON.stringify(slides),theme,font,fontSize:fontSz,updatedAt:Date.now()});
+    return true;
+  }catch(e){console.warn('fbPPTSave error:',e);return false;}
+};
+window.fbPPTSubscribe=function(callback){
+  if(!window._fbReady||!window._fbPPTDocRef)return;
+  onSnapshot(window._fbPPTDocRef,snap=>{if(snap.exists())callback(snap.data());});
+};
+</script>
+
+
+<!-- ═══════════ MAIN WORK APP ═══════════ -->
+<script>
+const FB_CFG_KEY  = 'wed_fb_config';
+const MEMBERS_KEY = 'wed_members_v2';
+const _NOW         = new Date();
+const _CUR_YEAR    = _NOW.getFullYear();
+const DEFAULT_MONTH = `January ${_CUR_YEAR}`;
+
+function loadFbConfig(){try{return JSON.parse(localStorage.getItem(FB_CFG_KEY)||'null');}catch(e){return null;}}
+function storeFbConfig(cfg){localStorage.setItem(FB_CFG_KEY,JSON.stringify(cfg));}
+
+async function saveFbConfig(){
+  const apiKey=document.getElementById('fbApiKey').value.trim();
+  const authDomain=document.getElementById('fbAuthDomain').value.trim();
+  const projectId=document.getElementById('fbProjectId').value.trim();
+  if(!apiKey||!authDomain||!projectId){showFbStatus('err','⚠️ Please fill in all three fields.');return;}
+  const cfg={apiKey,authDomain,projectId};
+  if(!window.initFirebase(cfg)){showFbStatus('err','❌ Firebase init failed.');return;}
+  try{
+    await window.fbLoad();
+    storeFbConfig(cfg);
+    showFbStatus('ok','✅ Connected! Data will sync in real-time.');
+    document.getElementById('fbConfigBanner').classList.add('hidden');
+    setSyncBadge(true);
+    await reloadFromFirebase();
+    window.fbSubscribe(onRemoteChange);
+  }catch(e){showFbStatus('err','❌ Could not reach Firestore: '+e.message);}
+}
+window.saveFbConfig=saveFbConfig;
+
+function showFbStatus(type,msg){const el=document.getElementById('fbStatus');el.className='fb-status '+type;el.textContent=msg;}
+function setSyncBadge(active,label=''){const dot=document.getElementById('syncDot'),lbl=document.getElementById('syncLabel');if(active){dot.className='sync-dot pulse';lbl.textContent=label||'🔥 Firebase Live';}else{dot.className='sync-dot off';lbl.textContent='Not syncing';}}
+
+async function reloadFromFirebase(){const raw=await window.fbLoad();if(raw){try{const p=JSON.parse(raw);if(p&&typeof p==='object'){DB=p;rebuildMonthSelect();renderDashboard();buildEntryPanel();}}catch(e){}}}
+let _ignoreRemote=false;
+function onRemoteChange(raw){if(_ignoreRemote)return;try{const p=JSON.parse(raw);if(p&&typeof p==='object'){DB=p;rebuildMonthSelect();renderDashboard();}}catch(e){}}
+
+const BASE_MEMBERS  = ['Ramesh','Parivallal','Srinadh','Vigneswari','Krishna'];
+let   MEMBERS       = [...BASE_MEMBERS];
+const MONTH_NAMES   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const BUILD_RATES   = {Complex:2.5,Moderate:2.0,Simple:1.5};
+const EDIT_RATES    = {Complex:1.0,Moderate:0.75,Simple:0.5};
+const FIXED_BUILD   = Object.keys(BUILD_RATES);
+const FIXED_EDIT    = Object.keys(EDIT_RATES);
+const SYNC_INTERVAL = 5000;
+
+const CHART_GRADIENT_PALETTE = ['#35297F','#4A268A','#5B2C8E','#7A1F8C','#961789','#6B2191','#3E2D85','#812090','#441E87','#8E1A8A'];
+function getMemberColor(i){return CHART_GRADIENT_PALETTE[i%CHART_GRADIENT_PALETTE.length];}
+
+let isDark=false;
+function toggleTheme(){isDark=!isDark;document.documentElement.setAttribute('data-theme',isDark?'dark':'light');document.getElementById('themeBtn').textContent=isDark?'☀️ Light':'🌙 Dark';renderCharts();pptRender();}
+
+function emptyPerson(){return{build:{Complex:0,Moderate:0,Simple:0,extra:[]},edit:{Complex:0,Moderate:0,Simple:0,extra:[]}};}
+function emptyMonth(){const m={};MEMBERS.forEach(p=>{m[p]=emptyPerson();});return m;}
+
+function seedDB(){
+  const d={};
+  const prevYear=_CUR_YEAR-1;
+  d[`November ${prevYear}`]=emptyMonth();
+  d[`December ${prevYear}`]=emptyMonth();
+  const jan=emptyMonth();
+  jan.Ramesh     ={build:{Complex:9,Moderate:5,Simple:3,extra:[]},edit:{Complex:10,Moderate:10,Simple:6,extra:[]}};
+  jan.Parivallal ={build:{Complex:9,Moderate:0,Simple:0,extra:[]},edit:{Complex:50,Moderate:50,Simple:51,extra:[]}};
+  jan.Srinadh    ={build:{Complex:9,Moderate:0,Simple:0,extra:[]},edit:{Complex:40,Moderate:40,Simple:11,extra:[]}};
+  jan.Vigneswari ={build:{Complex:9,Moderate:5,Simple:0,extra:[]},edit:{Complex:45,Moderate:13,Simple:5,extra:[]}};
+  jan.Krishna    ={build:{Complex:0,Moderate:5,Simple:0,extra:[]},edit:{Complex:60,Moderate:40,Simple:32,extra:[]}};
+  d[DEFAULT_MONTH]=jan;
+  return d;
+}
+
+let DB={},currentMonth=DEFAULT_MONTH,activePerson=MEMBERS[0],extraCount={};
+
+async function persistDB(){const json=JSON.stringify(DB);if(window._fbReady){_ignoreRemote=true;await window.fbSave(json);setTimeout(()=>{_ignoreRemote=false;},1500);}else{try{localStorage.setItem('wed7_local_fallback',json);}catch(e){}}}
+async function loadDB(){if(window._fbReady){const raw=await window.fbLoad();if(raw){try{const p=JSON.parse(raw);if(p&&typeof p==='object')return p;}catch(e){}}}try{const raw=localStorage.getItem('wed7_local_fallback');if(raw){const p=JSON.parse(raw);if(p&&typeof p==='object')return p;}}catch(e){}return seedDB();}
+
+function sortedKeys(){return Object.keys(DB).sort((a,b)=>{const[ma,ya]=a.split(' ');const[mb,yb]=b.split(' ');return(+ya-+yb)||(MONTH_NAMES.indexOf(ma)-MONTH_NAMES.indexOf(mb));});}
+function getP(p,mo){return DB[mo]?.[p]||emptyPerson();}
+function calcBuild(p,mo){const bd=getP(p,mo).build;return+(FIXED_BUILD.reduce((s,t)=>s+(+(bd[t]||0))*BUILD_RATES[t],0)+(bd.extra||[]).reduce((s,r)=>s+(+r.hrs||0),0)).toFixed(2);}
+function calcEdit(p,mo){const ed=getP(p,mo).edit;return+(FIXED_EDIT.reduce((s,t)=>s+(+(ed[t]||0))*EDIT_RATES[t],0)+(ed.extra||[]).reduce((s,r)=>s+(+r.hrs||0),0)).toFixed(2);}
+function calcTotal(p,mo){return+(calcBuild(p,mo)+calcEdit(p,mo)).toFixed(2);}
+function calcTotalBuildPages(mo){return MEMBERS.reduce((sum,m)=>{const bd=getP(m,mo).build;return sum+FIXED_BUILD.reduce((s,t)=>s+(+(bd[t]||0)),0)+(bd.extra||[]).reduce((s,r)=>s+(+(r.pages||0)),0);},0);}
+function calcTotalEditPages(mo){return MEMBERS.reduce((sum,m)=>{const ed=getP(m,mo).edit;return sum+FIXED_EDIT.reduce((s,t)=>s+(+(ed[t]||0)),0)+(ed.extra||[]).reduce((s,r)=>s+(+(r.pages||0)),0);},0);}
+
+let syncHandle=null,syncTimer=null,countdownTimer=null,countdownVal=5,lastModified='';
+async function connectFile(){if(!('showOpenFilePicker' in window)){document.getElementById('apiWarning').style.display='block';return;}try{const[handle]=await window.showOpenFilePicker({types:[{description:'Excel / CSV',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx'],'application/vnd.ms-excel':['.xls'],'text/csv':['.csv']}}]});syncHandle=handle;startSync();}catch(e){}}
+function startSync(){document.getElementById('connectBtn').style.display='none';document.getElementById('disconnectBtn').style.display='inline-flex';document.getElementById('syncStatusBar').innerHTML=`<span>🔗 Excel: <b>${syncHandle.name||'file'}</b></span>`;doSync();syncTimer=setInterval(doSync,SYNC_INTERVAL);startCountdown();}
+function startCountdown(){countdownVal=5;if(countdownTimer)clearInterval(countdownTimer);countdownTimer=setInterval(()=>{countdownVal--;const el=document.getElementById('countdown');if(el)el.textContent=`Next check in ${countdownVal}s`;if(countdownVal<=0)countdownVal=5;},1000);const el=document.getElementById('countdown');if(el){el.style.display='inline-block';el.textContent='Checking in 5s';}}
+async function doSync(){if(!syncHandle)return;try{const file=await syncHandle.getFile();const sig=file.lastModified+'_'+file.size;if(sig===lastModified){countdownVal=5;return;}lastModified=sig;const ab=await file.arrayBuffer();const wb=XLSX.read(ab,{type:'array'});const res=[];let detectedMonth=null;wb.SheetNames.forEach(sn=>{const ws=wb.Sheets[sn];const data=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});if(!detectedMonth){const m=String(data[1]?.[4]||'').trim();const y=String(data[1]?.[7]||'').trim();if(MONTH_NAMES.includes(m)&&+y>2000)detectedMonth=`${m} ${y}`;}parseSheet(data,sn,res);});applyImport(res,detectedMonth);countdownVal=5;}catch(e){document.getElementById('syncStatusBar').innerHTML=`<span>⚠️ Read error — file may be locked</span>`;}}
+function disconnectFile(){syncHandle=null;clearInterval(syncTimer);clearInterval(countdownTimer);syncTimer=null;document.getElementById('connectBtn').style.display='inline-flex';document.getElementById('disconnectBtn').style.display='none';document.getElementById('countdown').style.display='none';document.getElementById('syncStatusBar').innerHTML=`<span>No file connected</span>`;}
+
+function onDragOver(e){e.preventDefault();document.getElementById('dropZone').classList.add('dragover');}
+function onDragLeave(){document.getElementById('dropZone').classList.remove('dragover');}
+function onDrop(e){e.preventDefault();document.getElementById('dropZone').classList.remove('dragover');const f=e.dataTransfer.files[0];if(f)processFile(f);}
+function onFileSelect(e){const f=e.target.files[0];if(f)processFile(f);}
+function processFile(file){const r=new FileReader();r.onload=function(e){try{const wb=XLSX.read(e.target.result,{type:'array'});importWorkbook(wb,file.name);}catch(err){showMsg('err','❌ Could not read file: '+err.message);}};r.readAsArrayBuffer(file);}
+function importWorkbook(wb,fname){const res=[];let detectedMonth=null;wb.SheetNames.forEach(sn=>{const ws=wb.Sheets[sn];const data=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});if(!detectedMonth){const m=String(data[1]?.[4]||'').trim();const y=String(data[1]?.[7]||'').trim();if(MONTH_NAMES.includes(m)&&+y>2000)detectedMonth=`${m} ${y}`;}parseSheet(data,sn,res);});if(!res.length){showMsg('err','⚠️ No matching data found.');return;}applyImport(res,detectedMonth);showMsg('ok',`✅ Imported ${res.length} data points from "${fname}" → ${currentMonth}`);}
+
+function parseSheet(rows,sheetName,result){const sLow=sheetName.toLowerCase();let secHint=sLow.includes('build')?'build':sLow.includes('edit')?'edit':null;let headerRow=-1,colMap={},typeCol=-1;for(let r=0;r<Math.min(rows.length,15);r++){const row=rows[r];let found=0;MEMBERS.forEach(m=>{row.forEach((cell,ci)=>{if(String(cell).trim().toLowerCase()===m.toLowerCase()){colMap[m]=ci;found++;}});});if(found>=2){headerRow=r;row.forEach((cell,ci)=>{const v=String(cell).trim().toLowerCase();if(v==='type'||v==='page type')typeCol=ci;});if(typeCol===-1)typeCol=0;break;}}if(headerRow===-1||Object.keys(colMap).length<2)return;let currentSec=secHint||'build';for(let r=headerRow+1;r<rows.length;r++){const row=rows[r];if(!row||!row.length)continue;const typeVal=String(row[typeCol]||'').trim();if(!typeVal)continue;const tvLow=typeVal.toLowerCase();if(tvLow.includes('build')){currentSec='build';continue;}if(tvLow.includes('edit')){currentSec='edit';continue;}if(tvLow.includes('total')||tvLow.includes('hour'))continue;let type='';if(tvLow.includes('complex'))type='Complex';else if(tvLow.includes('moderate')||tvLow.includes('modrate'))type='Moderate';else if(tvLow.includes('simple'))type='Simple';else type=typeVal;MEMBERS.forEach(member=>{if(colMap[member]===undefined)return;const v=row[colMap[member]];const pages=parseFloat(String(v||'0').replace(/[^0-9.]/g,''))||0;if(pages===0)return;const rate=currentSec==='build'?BUILD_RATES[type]:EDIT_RATES[type];const hrs=rate?+(pages*rate).toFixed(2):pages;result.push({person:member,sec:currentSec,type,pages,hrs});});}}
+async function applyImport(result,detectedMonth){let monthKey=detectedMonth||getEntryKey();if(!DB[monthKey])DB[monthKey]=emptyMonth();MEMBERS.forEach(p=>{if(!DB[monthKey][p])DB[monthKey][p]=emptyPerson();FIXED_BUILD.forEach(t=>{DB[monthKey][p].build[t]=0;});FIXED_EDIT.forEach(t=>{DB[monthKey][p].edit[t]=0;});});result.forEach(({person,sec,type,pages})=>{if(!MEMBERS.includes(person))return;const pd=DB[monthKey][person];const fixed=sec==='build'?FIXED_BUILD:FIXED_EDIT;if(fixed.includes(type))pd[sec][type]=pages;else pd[sec].extra.push({label:type,pages,hrs:pages});});await persistDB();currentMonth=monthKey;rebuildMonthSelect();renderDashboard();buildEntryPanel();}
+
+function rebuildMonthSelect(){const sel=document.getElementById('monthSelect');sel.innerHTML='';sortedKeys().forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=k;if(k===currentMonth)o.selected=true;sel.appendChild(o);});}
+function switchMonth(){currentMonth=document.getElementById('monthSelect').value;renderDashboard();}
+function getEntryKey(){return`${document.getElementById('entryMonth').value} ${document.getElementById('entryYear').value}`;}
+function onEntryMonthChange(){buildEntryPanel();}
+
+function renderKPI(){
+  document.getElementById('kpiRow').innerHTML=MEMBERS.map((m,i)=>{const b=calcBuild(m,currentMonth),e=calcEdit(m,currentMonth),col=getMemberColor(i);return`<div class="kpi" style="border-top:3px solid ${col}"><div class="kpi-name">${m}</div><div class="kpi-val" style="color:${col}">${+(b+e).toFixed(2)}<span style="font-size:12px;color:var(--muted);font-weight:400"> hrs</span></div><div class="kpi-sub">Build: <strong>${b}</strong> &nbsp;|&nbsp; Edit: <strong>${e}</strong></div></div>`;}).join('');
+  document.getElementById('kpiRow').style.gridTemplateColumns=`repeat(${Math.min(MEMBERS.length,5)},1fr)`;
+}
+
+let buildChartInst,editChartInst;
+function renderCharts(){
+  const gridColor=isDark?'#2E2E2E':'#E5E7EB';const tickColor=isDark?'#F5F5F5':'#1C1C1C';const tooltipBg=isDark?'#121212':'#F7F7F9';const tooltipTitle=isDark?'#F5F5F5':'#1C1C1C';const accentColor=isDark?'#00FFFF':'#007BFF';const hlColor=isDark?'#A3FF00':'#10B981';
+  const colors=MEMBERS.map((m,i)=>getMemberColor(i));const colorsFill=colors.map(c=>c+'CC');
+  if(document.getElementById('buildTotalPages'))document.getElementById('buildTotalPages').textContent=calcTotalBuildPages(currentMonth);
+  if(document.getElementById('editTotalPages'))document.getElementById('editTotalPages').textContent=calcTotalEditPages(currentMonth);
+  const buildData=MEMBERS.map(m=>calcBuild(m,currentMonth));const editData=MEMBERS.map(m=>calcEdit(m,currentMonth));
+  if(buildChartInst)buildChartInst.destroy();
+  buildChartInst=new Chart(document.getElementById('buildChart').getContext('2d'),{type:'bar',data:{labels:MEMBERS,datasets:[{label:'Page Build (hrs)',data:buildData,backgroundColor:colorsFill,borderColor:colors,borderWidth:2,borderRadius:8,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:tooltipBg,borderColor:gridColor,borderWidth:1,titleColor:tooltipTitle,bodyColor:accentColor,callbacks:{label:c=>` ${c.parsed.y} hrs`}}},scales:{x:{ticks:{color:tickColor,font:{size:12}},grid:{color:gridColor}},y:{ticks:{color:tickColor},grid:{color:gridColor},beginAtZero:true,title:{display:true,text:'Hours',color:accentColor,font:{size:11}}}}}});
+  document.getElementById('buildLegend').innerHTML=MEMBERS.map((m,i)=>`<span class="legend-item"><span class="legend-swatch" style="background:${colors[i]}"></span>${m}: <strong>${buildData[i]} hrs</strong></span>`).join('');
+  if(editChartInst)editChartInst.destroy();
+  editChartInst=new Chart(document.getElementById('editChart').getContext('2d'),{type:'pie',data:{labels:MEMBERS,datasets:[{data:editData,backgroundColor:colorsFill,borderColor:colors,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:tooltipBg,borderColor:gridColor,borderWidth:1,titleColor:tooltipTitle,bodyColor:hlColor,callbacks:{label:c=>{const tot=editData.reduce((a,b)=>a+b,0);const pct=tot>0?((c.parsed/tot)*100).toFixed(1):0;return` ${c.parsed} hrs (${pct}%)`;}}}}}}); 
+  const editTotal=editData.reduce((a,b)=>a+b,0);
+  document.getElementById('editLegend').innerHTML=MEMBERS.map((m,i)=>{const pct=editTotal>0?((editData[i]/editTotal)*100).toFixed(1):0;return`<span class="legend-item"><span class="legend-swatch" style="background:${colors[i]}"></span>${m}: <strong>${editData[i]} hrs (${pct}%)</strong></span>`;}).join('');
+}
+
+function renderTable(){
+  let html='';
+  MEMBERS.forEach((p,pi)=>{
+    const pd=getP(p,currentMonth),color=getMemberColor(pi),total=calcTotal(p,currentMonth);
+    const bType='Complex',eType='Complex';
+    const bPages=pd.build[bType]||0,bRate=BUILD_RATES[bType],bHrs=+(bPages*bRate).toFixed(2);
+    const ePages=pd.edit[eType]||0,eRate=EDIT_RATES[eType],eHrs=+(ePages*eRate).toFixed(2);
+    const buildOpts=FIXED_BUILD.map(t=>`<option value="${t}"${t===bType?' selected':''}>${t}</option>`).join('');
+    const editOpts=FIXED_EDIT.map(t=>`<option value="${t}"${t===eType?' selected':''}>${t}</option>`).join('');
+    html+=`<tr><td rowspan="3" class="person-cell" style="color:${color};border-left:3px solid ${color};padding-left:10px;">${p}</td><td><span class="badge bg">Build</span></td><td><select class="type-sel" id="sel_${pi}_build" onchange="onTypeChange(${pi},'build')">${buildOpts}</select></td><td class="num" id="rate_${pi}_build" style="color:var(--green)">${bRate}</td><td class="num" id="pages_${pi}_build">${bPages}</td><td class="num" id="hrs_${pi}_build" style="color:var(--rose)">${bHrs>0?bHrs:'—'}</td></tr><tr><td><span class="badge br">Edit</span></td><td><select class="type-sel" id="sel_${pi}_edit" onchange="onTypeChange(${pi},'edit')">${editOpts}</select></td><td class="num" id="rate_${pi}_edit" style="color:var(--green)">${eRate}</td><td class="num" id="pages_${pi}_edit">${ePages}</td><td class="num" id="hrs_${pi}_edit" style="color:var(--rose)">${eHrs>0?eHrs:'—'}</td></tr><tr class="totrow"><td colspan="4" style="color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px">Total</td><td></td><td class="num" id="tot_${pi}" style="color:${color};font-size:13px">${total} hrs</td></tr>`;
+  });
+  document.getElementById('tableBody').innerHTML=html;
+}
+function onTypeChange(pi,sec){const p=MEMBERS[pi],pd=getP(p,currentMonth);const type=document.getElementById(`sel_${pi}_${sec}`).value;const rates=sec==='build'?BUILD_RATES:EDIT_RATES;const rate=rates[type]!==undefined?rates[type]:null;const pages=(pd[sec]&&pd[sec][type]!==undefined)?(pd[sec][type]||0):0;const hrs=rate!==null?+(pages*rate).toFixed(2):pages;document.getElementById(`rate_${pi}_${sec}`).textContent=rate!==null?rate:'manual';document.getElementById(`pages_${pi}_${sec}`).textContent=pages;document.getElementById(`hrs_${pi}_${sec}`).textContent=hrs>0?hrs:'—';}
+
+let _pendingDeleteName=null;
+function deleteMember(name){_pendingDeleteName=name;document.getElementById('delName').textContent=name;document.getElementById('delOverlay').style.display='flex';document.getElementById('delYesBtn').onclick=confirmDelete;}
+function closeDelOverlay(){document.getElementById('delOverlay').style.display='none';_pendingDeleteName=null;}
+function confirmDelete(){if(!_pendingDeleteName)return;const name=_pendingDeleteName;closeDelOverlay();const idx=MEMBERS.indexOf(name);if(idx===-1)return;MEMBERS.splice(idx,1);saveMembersState();if(activePerson===name)activePerson=MEMBERS.length>0?MEMBERS[Math.max(0,idx-1)]:'';buildEntryPanel();renderDashboard();}
+document.getElementById('delOverlay').addEventListener('click',function(e){if(e.target===this)closeDelOverlay();});
+
+function showAddMember(){document.getElementById('addMemberPanel').classList.add('show');document.getElementById('newMemberName').value='';document.getElementById('ampError').style.display='none';setTimeout(()=>document.getElementById('newMemberName').focus(),50);}
+function hideAddMember(){document.getElementById('addMemberPanel').classList.remove('show');}
+function confirmAddMember(){const nameRaw=document.getElementById('newMemberName').value.trim();const errEl=document.getElementById('ampError');errEl.style.display='none';if(!nameRaw){errEl.textContent='⚠️ Please enter a name.';errEl.style.display='block';return;}if(MEMBERS.map(m=>m.toLowerCase()).includes(nameRaw.toLowerCase())){errEl.textContent=`⚠️ "${nameRaw}" is already in the team.`;errEl.style.display='block';return;}MEMBERS.push(nameRaw);saveMembersState();Object.keys(DB).forEach(mo=>{if(!DB[mo][nameRaw])DB[mo][nameRaw]=emptyPerson();});activePerson=nameRaw;hideAddMember();buildEntryPanel();renderDashboard();}
+
+function downloadTeamTemplate(){const now=new Date(),monthName=MONTH_NAMES[now.getMonth()],year=now.getFullYear();const wb=XLSX.utils.book_new(),cols=['Type',...MEMBERS];const styleRow=label=>[label,...Array(MEMBERS.length).fill('')];const dataRow=type=>[type,...Array(MEMBERS.length).fill(0)];const aoa=[[`Work Estimation Dashboard — Team Template`,...Array(MEMBERS.length).fill('')],['','','','',monthName,'','',year,...Array(Math.max(0,MEMBERS.length-4)).fill('')],[],styleRow('Page Build'),cols,dataRow('Complex'),dataRow('Moderate'),dataRow('Simple'),[],styleRow('Page Edit'),cols,dataRow('Complex'),dataRow('Moderate'),dataRow('Simple'),[],['--- Estimation Rates ---'],['Complex Build','2.5 hrs/page'],['Moderate Build','2.0 hrs/page'],['Simple Build','1.5 hrs/page'],['Complex Edit','1.0 hr/page'],['Moderate Edit','0.75 hr/page'],['Simple Edit','0.5 hr/page']];const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=cols.map((c,i)=>({wch:i===0?18:Math.max(c.length+4,12)}));XLSX.utils.book_append_sheet(wb,ws,'Work Estimation');XLSX.writeFile(wb,`Team_Work_Template_${monthName}_${year}.xlsx`);}
+
+function saveMembersState(){localStorage.setItem(MEMBERS_KEY,JSON.stringify(MEMBERS));}
+function loadMembersState(){try{const s=JSON.parse(localStorage.getItem(MEMBERS_KEY)||'null');return Array.isArray(s)&&s.length>0?s:null;}catch(e){return null;}}
+
+function pid(n){return n.replace(/\s+/g,'_');}
+function buildEntryPanel(){
+  const key=getEntryKey(),srcData=DB[key]||null;extraCount={};
+  document.getElementById('personTabs').innerHTML=MEMBERS.map(p=>`<button class="ptab ${p===activePerson?'active':''}" onclick="switchPerson('${p}')"><span class="ptab-name">${p}</span><button class="ptab-x" onclick="event.stopPropagation();deleteMember('${p}')" title="Remove ${p}">×</button></button>`).join('')+`<button class="ptab-add" onclick="showAddMember()" title="Add new team member"><span>＋</span><span class="ptab-add-label">Add</span></button>`;
+  document.getElementById('personForms').innerHTML=MEMBERS.map(p=>{const pd=srcData?(srcData[p]||emptyPerson()):emptyPerson();return`<div class="pform ${p===activePerson?'active':''}" id="pf_${p}">${personFormHTML(p,pd)}</div>`;}).join('');
+}
+
+function personFormHTML(person,pd){
+  const P=pid(person);
+  function section(label,secKey,types,rates){
+    const d=pd[secKey]||{Complex:0,Moderate:0,Simple:0,extra:[]};
+    const fixedRows=types.map(type=>{const pages=+(d[type]||0),hrs=+(pages*rates[type]).toFixed(2);return`<tr><td>${type}</td><td><span class="rate-pill">${rates[type]} hrs</span></td><td><input type="number" id="inp_${P}_${secKey}_${type}" value="${pages}" min="0" step="1" placeholder="0" oninput="liveCalc('${P}','${secKey}','${type}',${rates[type]})"></td><td><span class="calc-pill" id="cal_${P}_${secKey}_${type}">${hrs>0?hrs:'—'}</span></td></tr>`;}).join('');
+    const extras=d.extra||[],ek=`${P}_${secKey}`;extraCount[ek]=extras.length;
+    const exRows=extras.map((ex,i)=>extraRowHTML(P,secKey,i,ex)).join('');
+    const secTotal=types.reduce((s,t)=>s+(+(d[t]||0))*rates[t],0)+extras.reduce((s,r)=>s+(+r.hrs||0),0);
+    return`<div class="fsec">${label}</div><table class="rt"><thead><tr><th style="width:100px">Type</th><th>Hours</th><th>Pages</th><th>Calc. Hrs</th></tr></thead><tbody>${fixedRows}<tbody id="extra_${P}_${secKey}">${exRows}</tbody></tbody><tfoot><tr class="totrow"><td colspan="2" style="color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:7px 9px">Section Total</td><td></td><td style="padding:7px 9px"><span class="calc-pill" id="sec_${P}_${secKey}" style="color:var(--green);font-size:13px">${secTotal>0?+secTotal.toFixed(2)+' hrs':'—'}</span></td></tr></tfoot></table><button class="btn btn-add-row" onclick="addExtraRow('${P}','${secKey}')">＋ Add Field</button>`;
+  }
+  const bT=FIXED_BUILD.reduce((s,t)=>s+(+(pd.build[t]||0))*BUILD_RATES[t],0)+(pd.build.extra||[]).reduce((s,r)=>s+(+r.hrs||0),0);
+  const eT=FIXED_EDIT.reduce((s,t)=>s+(+(pd.edit[t]||0))*EDIT_RATES[t],0)+(pd.edit.extra||[]).reduce((s,r)=>s+(+r.hrs||0),0);
+  return`${section('📐 Page Build','build',FIXED_BUILD,BUILD_RATES)}<div style="height:14px"></div>${section('✏️ Page Edit','edit',FIXED_EDIT,EDIT_RATES)}<div class="grand-strip"><span class="lbl">Grand Total — ${person}</span><span class="grand-val" id="grand_${P}">${+(bT+eT).toFixed(2)>0?+(bT+eT).toFixed(2)+' hrs':'—'}</span></div>`;
+}
+function extraRowHTML(P,secKey,idx,data={}){const id=`${P}_${secKey}_ex_${idx}`;return`<tr id="tr_${id}"><td><input type="text" id="${id}_label" value="${data.label||''}" placeholder="Type/Label"></td><td><span style="color:var(--muted);font-size:11px">manual</span></td><td><input type="number" id="${id}_pages" value="${data.pages||''}" min="0" step="1" placeholder="0"></td><td style="display:flex;align-items:center;gap:5px"><input type="number" id="${id}_hrs" value="${data.hrs||''}" min="0" step="0.25" placeholder="0.00" oninput="refreshSec('${P}','${secKey}')" style="max-width:80px"><button class="btn btn-del" onclick="delExtra('${id}','${P}','${secKey}')">✕</button></td></tr>`;}
+function addExtraRow(P,secKey){const tbody=document.getElementById(`extra_${P}_${secKey}`);const k=`${P}_${secKey}`;if(extraCount[k]===undefined)extraCount[k]=0;const idx=extraCount[k]++;const tr=document.createElement('tr');tr.id=`tr_${P}_${secKey}_ex_${idx}`;tr.innerHTML=extraRowHTML(P,secKey,idx).replace(/<tr[^>]*>/,'').replace(/<\/tr>\s*$/,'');tbody.appendChild(tr);}
+function delExtra(id,P,secKey){const el=document.getElementById(`tr_${id}`);if(el)el.remove();refreshSec(P,secKey);}
+
+function switchPerson(p){activePerson=p;document.querySelectorAll('.ptab').forEach(t=>{const n=t.querySelector('.ptab-name');t.classList.toggle('active',n&&n.textContent===p);});document.querySelectorAll('.pform').forEach(f=>f.classList.toggle('active',f.id===`pf_${p}`));}
+function liveCalc(P,secKey,type,rate){const pages=+(document.getElementById(`inp_${P}_${secKey}_${type}`)?.value||0);const hrs=+(pages*rate).toFixed(2);const el=document.getElementById(`cal_${P}_${secKey}_${type}`);if(el)el.textContent=hrs>0?hrs:'—';refreshSec(P,secKey);}
+function refreshSec(P,secKey){const types=secKey==='build'?FIXED_BUILD:FIXED_EDIT;const rates=secKey==='build'?BUILD_RATES:EDIT_RATES;let total=types.reduce((s,t)=>s+(+(document.getElementById(`inp_${P}_${secKey}_${t}`)?.value||0))*rates[t],0);document.querySelectorAll(`[id^="${P}_${secKey}_ex_"][id$="_hrs"]`).forEach(el=>{total+=(+el.value||0);});const el=document.getElementById(`sec_${P}_${secKey}`);if(el)el.textContent=total>0?+total.toFixed(2)+' hrs':'—';refreshGrand(P);}
+function refreshGrand(P){let total=0;['build','edit'].forEach(sec=>{const types=sec==='build'?FIXED_BUILD:FIXED_EDIT;const rates=sec==='build'?BUILD_RATES:EDIT_RATES;types.forEach(t=>{total+=(+(document.getElementById(`inp_${P}_${sec}_${t}`)?.value||0))*rates[t];});document.querySelectorAll(`[id^="${P}_${sec}_ex_"][id$="_hrs"]`).forEach(el=>{total+=(+el.value||0);});});const el=document.getElementById(`grand_${P}`);if(el)el.textContent=total>0?+total.toFixed(2)+' hrs':'—';}
+
+async function saveAllData(){
+  const key=getEntryKey();if(!DB[key])DB[key]=emptyMonth();
+  MEMBERS.forEach(person=>{const P=pid(person);if(!DB[key][person])DB[key][person]=emptyPerson();['build','edit'].forEach(sec=>{const types=sec==='build'?FIXED_BUILD:FIXED_EDIT;types.forEach(t=>{DB[key][person][sec][t]=+(document.getElementById(`inp_${P}_${sec}_${t}`)?.value||0);});const extras=[];document.querySelectorAll(`[id^="tr_${P}_${sec}_ex_"]`).forEach(tr=>{const rawId=tr.id.replace('tr_','');const le=document.getElementById(`${rawId}_label`),pe=document.getElementById(`${rawId}_pages`),he=document.getElementById(`${rawId}_hrs`);if(!he)return;extras.push({label:le?.value||'',pages:+(pe?.value||0),hrs:+(he?.value||0)});});DB[key][person][sec].extra=extras;});});
+  await persistDB();currentMonth=key;rebuildMonthSelect();renderDashboard();
+  const msg=document.getElementById('saveMsg');
+  msg.textContent=window._fbReady?'✅ Saved to Firebase! All team members will see this update.':'✅ Saved locally (connect Firebase for team sync).';
+  msg.style.display='block';setTimeout(()=>{msg.style.display='none';},4000);
+}
+function showMsg(type,msg){document.getElementById('importOk').style.display='none';document.getElementById('importErr').style.display='none';const el=document.getElementById(type==='ok'?'importOk':'importErr');el.textContent=msg;el.style.display='block';if(type==='ok')setTimeout(()=>{el.style.display='none';},6000);}
+
+function renderDashboard(){renderKPI();renderCharts();renderTable();}
+
+function switchDashboard(name){
+  const isWork=name==='work';
+  document.getElementById('workDashboard').style.display=isWork?'':'none';
+  document.getElementById('pptDashboard').style.display=isWork?'none':'';
+  document.getElementById('monthSelect').style.display=isWork?'':'none';
+  document.getElementById('monthLbl').style.display=isWork?'':'none';
+  document.getElementById('tabWork').classList.toggle('active',isWork);
+  document.getElementById('tabPPT').classList.toggle('active',!isWork);
+  if(!isWork)pptRender();
+}
+
+async function init(){
+  document.getElementById('kpiRow').innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--muted);font-size:13px">⏳ Loading data…</div>`;
+  const saved=loadMembersState();
+  MEMBERS=saved||[...BASE_MEMBERS];
+  activePerson=MEMBERS.length>0?MEMBERS[0]:BASE_MEMBERS[0];
+  const savedCfg=loadFbConfig();
+  if(savedCfg){const ok=window.initFirebase(savedCfg);if(ok){document.getElementById('fbConfigBanner').classList.add('hidden');setSyncBadge(true);window.fbSubscribe(onRemoteChange);}}
+  DB=await loadDB();
+  if(!DB[DEFAULT_MONTH])DB[DEFAULT_MONTH]=emptyMonth();
+  if(!DB[currentMonth])currentMonth=DEFAULT_MONTH;
+  rebuildMonthSelect();renderDashboard();
+  document.getElementById('entryMonth').value='January';
+  document.getElementById('entryYear').value=_CUR_YEAR;
+  buildEntryPanel();
+  if(!('showOpenFilePicker' in window)){document.getElementById('apiWarning').style.display='block';document.getElementById('connectBtn').style.display='none';}
+  pptInit();
+}
+window.addEventListener('load',init);
+</script>
+
+
+<!-- ═══════════ PPT CREATOR SCRIPT ═══════════ -->
+<script>
+'use strict';
+// ═══════════════════════════════════════════
+//  PPT CREATOR — FULL IMPLEMENTATION
+// ═══════════════════════════════════════════
+
+// ─── CONSTANTS ───
+const PPT_MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+const PPT_THEMES = {
+  corporate: { name:'Corporate Blue', bg:'#003366', accent:'#0066CC', heading:'#FFFFFF', text:'#E0EEFF', sub:'rgba(224,238,255,.7)', bar:'#004D99', icon:'🏢', grad:'linear-gradient(135deg,#003366,#0066CC)' },
+  slate:     { name:'Slate Dark',     bg:'#1E2330', accent:'#64748B', heading:'#F1F5F9', text:'#CBD5E1', sub:'rgba(203,213,225,.65)', bar:'#334155', icon:'🌑', grad:'linear-gradient(135deg,#1E2330,#334155)' },
+  royal:     { name:'Royal Purple',   bg:'#2D1B69', accent:'#9333EA', heading:'#EDE9FE', text:'#F5F3FF', sub:'rgba(245,243,255,.65)', bar:'#7C3AED', icon:'👑', grad:'linear-gradient(135deg,#2D1B69,#7C3AED)' },
+  crimson:   { name:'Crimson',        bg:'#450A0A', accent:'#DC2626', heading:'#FEF2F2', text:'#FEE2E2', sub:'rgba(254,226,226,.65)', bar:'#B91C1C', icon:'🔴', grad:'linear-gradient(135deg,#450A0A,#B91C1C)' },
+  forest:    { name:'Forest',         bg:'#052E16', accent:'#16A34A', heading:'#F0FDF4', text:'#DCFCE7', sub:'rgba(220,252,231,.65)', bar:'#15803D', icon:'🌿', grad:'linear-gradient(135deg,#052E16,#15803D)' },
+  midnight:  { name:'Midnight',       bg:'#0C1445', accent:'#3B82F6', heading:'#EFF6FF', text:'#DBEAFE', sub:'rgba(219,234,254,.65)', bar:'#1D4ED8', icon:'🌙', grad:'linear-gradient(135deg,#0C1445,#1D4ED8)' },
+  gold:      { name:'Gold Dark',      bg:'#1C1400', accent:'#F59E0B', heading:'#FFFBEB', text:'#FEF3C7', sub:'rgba(254,243,199,.65)', bar:'#D97706', icon:'✨', grad:'linear-gradient(135deg,#1C1400,#D97706)' },
+  clean:     { name:'Clean White',    bg:'#FFFFFF', accent:'#5843D4', heading:'#111827', text:'#374151', sub:'#6B7280',               bar:'#5843D4', icon:'⬜', grad:'linear-gradient(135deg,#F8F7FF,#EDEAFF)' },
+  ocean:     { name:'Ocean Teal',     bg:'#001A2E', accent:'#06B6D4', heading:'#E0F7FA', text:'#B2EBF2', sub:'rgba(178,235,242,.65)', bar:'#0891B2', icon:'🌊', grad:'linear-gradient(135deg,#001A2E,#0891B2)' },
+};
+
+const PPT_FONTS = [
+  'Calibri','Calibri Light','Cambria','Cambria Math','Candara','Corbel','Constantia',
+  'Arial','Arial Black','Arial Narrow','Arial Rounded MT Bold',
+  'Times New Roman','Georgia','Garamond','Palatino Linotype','Book Antiqua','Bookman Old Style',
+  'Verdana','Tahoma','Trebuchet MS','Century Gothic','Franklin Gothic Medium','Gill Sans MT',
+  'Impact','Comic Sans MS','Courier New','Consolas','Lucida Console',
+  'Segoe UI','Segoe UI Light','Segoe UI Semibold','Segoe Print','Segoe Script',
+  'Microsoft Sans Serif','Lucida Sans Unicode','Lucida Bright','Lucida Calligraphy',
+  'Century','Century Schoolbook','Copperplate Gothic Bold','Rockwell','Rockwell Extra Bold',
+  'Tw Cen MT','Tw Cen MT Condensed','Perpetua','Bodoni MT','Wide Latin',
+  'Haettenschweiler','Forte','Script MT Bold'
+];
+
+const PPT_SIZES = [];
+(function(){for(let i=8;i<=28;i++)PPT_SIZES.push(i);for(let i=30;i<=48;i+=2)PPT_SIZES.push(i);[54,60,66,72,80,88,96].forEach(s=>PPT_SIZES.push(s));})();
+
+// MS PowerPoint-style template layouts (layout name → default textboxes)
+const PPT_LAYOUT_DEFS = {
+  title_slide:     { label:'Title Slide',         boxes:[
+    {id:'title',   x:10,y:28,w:80,h:18, text:'Click to add title',       fontSize:40, fontWeight:'bold', align:'center', type:'title', placeholder:'Presentation Title'},
+    {id:'subtitle',x:20,y:52,w:60,h:10, text:'Click to add subtitle',    fontSize:22, fontWeight:'normal', align:'center', type:'subtitle', placeholder:'Subtitle / Author / Date'},
+  ]},
+  title_content:   { label:'Title + Content',     boxes:[
+    {id:'title',   x:5, y:4, w:90,h:14, text:'Click to add title',       fontSize:32, fontWeight:'bold', align:'left',   type:'title', placeholder:'Slide Title'},
+    {id:'body',    x:5, y:20,w:90,h:72, text:'Click to add content',     fontSize:18, fontWeight:'normal', align:'left', type:'body',  placeholder:'• Add your content here\n• Second point\n• Third point'},
+  ]},
+  two_content:     { label:'Two Content',         boxes:[
+    {id:'title',   x:5, y:4, w:90,h:14, text:'Click to add title',       fontSize:32, fontWeight:'bold', align:'left',   type:'title', placeholder:'Slide Title'},
+    {id:'left',    x:3, y:20,w:45,h:72, text:'Click to add content',     fontSize:16, fontWeight:'normal', align:'left', type:'body',  placeholder:'Left column content'},
+    {id:'right',   x:52,y:20,w:45,h:72, text:'Click to add content',     fontSize:16, fontWeight:'normal', align:'left', type:'body',  placeholder:'Right column content'},
+  ]},
+  comparison:      { label:'Comparison',          boxes:[
+    {id:'title',   x:5, y:4, w:90,h:13, text:'Click to add title',       fontSize:30, fontWeight:'bold', align:'left',   type:'title', placeholder:'Comparison Title'},
+    {id:'lhead',   x:3, y:19,w:44,h:9,  text:'Click to add header',      fontSize:20, fontWeight:'bold', align:'center', type:'heading', placeholder:'Option A'},
+    {id:'rhead',   x:53,y:19,w:44,h:9,  text:'Click to add header',      fontSize:20, fontWeight:'bold', align:'center', type:'heading', placeholder:'Option B'},
+    {id:'left',    x:3, y:30,w:44,h:62, text:'Click to add content',     fontSize:15, fontWeight:'normal', align:'left', type:'body',  placeholder:'• Feature 1\n• Feature 2\n• Feature 3'},
+    {id:'right',   x:53,y:30,w:44,h:62, text:'Click to add content',     fontSize:15, fontWeight:'normal', align:'left', type:'body',  placeholder:'• Feature 1\n• Feature 2\n• Feature 3'},
+  ]},
+  title_only:      { label:'Title Only',          boxes:[
+    {id:'title',   x:5, y:36,w:90,h:20, text:'Click to add title',       fontSize:40, fontWeight:'bold', align:'center', type:'title', placeholder:'Slide Title'},
+  ]},
+  section_header:  { label:'Section Header',      boxes:[
+    {id:'title',   x:10,y:30,w:80,h:22, text:'Click to add section title',fontSize:44, fontWeight:'bold', align:'center', type:'title', placeholder:'Section Title'},
+    {id:'subtitle',x:15,y:56,w:70,h:12, text:'Click to add subtitle',    fontSize:20, fontWeight:'normal', align:'center', type:'subtitle', placeholder:'Section description'},
+  ]},
+  blank:           { label:'Blank',               boxes:[] },
+  content_caption: { label:'Content + Caption',   boxes:[
+    {id:'body',    x:3, y:5, w:65,h:85, text:'Click to add content',     fontSize:18, fontWeight:'normal', align:'left',  type:'body',  placeholder:'Main content area'},
+    {id:'title',   x:72,y:5, w:25,h:14, text:'Click to add title',       fontSize:20, fontWeight:'bold', align:'left',   type:'title', placeholder:'Title'},
+    {id:'caption', x:72,y:22,w:25,h:68, text:'Click to add caption',     fontSize:14, fontWeight:'normal', align:'left', type:'caption', placeholder:'Caption or description text'},
+  ]},
+  picture_caption: { label:'Picture + Caption',   boxes:[
+    {id:'picture', x:5, y:5, w:60,h:85, text:'🖼 Picture placeholder',   fontSize:18, fontWeight:'normal', align:'center', type:'picture', placeholder:'Image area'},
+    {id:'title',   x:70,y:5, w:27,h:14, text:'Click to add title',       fontSize:20, fontWeight:'bold', align:'left',   type:'title', placeholder:'Title'},
+    {id:'caption', x:70,y:22,w:27,h:68, text:'Click to add caption',     fontSize:14, fontWeight:'normal', align:'left', type:'caption', placeholder:'Caption text'},
+  ]},
+};
+
+// 15 MS-PPT-style template presets
+const PPT_TEMPLATES = [
+  { id:'tpl_title_corp',   name:'Title Slide',     layout:'title_slide',    icon:'🏢',
+    preset:{ title:'Quarterly Business Review', subtitle:'Q1 2026 · Leadership Presentation' } },
+  { id:'tpl_agenda',       name:'Agenda',          layout:'title_content',  icon:'📋',
+    preset:{ title:'Today\'s Agenda', body:'1.  Company Overview\n2.  Key Highlights\n3.  Financial Summary\n4.  Team Updates\n5.  Q&A & Next Steps' } },
+  { id:'tpl_exec_summary', name:'Exec Summary',    layout:'title_content',  icon:'📄',
+    preset:{ title:'Executive Summary', body:'▸  Strong Q1 performance across all key metrics\n▸  Revenue up 18% year-over-year\n▸  Customer retention rate: 94%\n▸  Team expanded by 12 members\n▸  3 new strategic partnerships closed' } },
+  { id:'tpl_two_col',      name:'Two Column',      layout:'two_content',    icon:'⬜⬜',
+    preset:{ title:'Key Findings', left:'Before\n\n• Manual processes\n• Error-prone workflows\n• High operational cost\n• Slow turnaround time', right:'After\n\n• Automated workflows\n• Reliable & accurate\n• 40% cost reduction\n• 3x faster delivery' } },
+  { id:'tpl_comparison',   name:'Comparison',      layout:'comparison',     icon:'⚖',
+    preset:{ title:'Option Comparison', lhead:'Option A', rhead:'Option B', left:'• Lower upfront cost\n• Faster deployment\n• Limited scalability\n• Basic features', right:'• Higher investment\n• Longer setup time\n• Enterprise scalable\n• Full feature set' } },
+  { id:'tpl_section_div',  name:'Section Divider', layout:'section_header', icon:'📑',
+    preset:{ title:'Part 2: Deep Dive', subtitle:'Detailed analysis and findings' } },
+  { id:'tpl_stats',        name:'Key Statistics',  layout:'two_content',    icon:'📊',
+    preset:{ title:'Performance Metrics', left:'Revenue\n\n$2.4M\n+18% YoY\n\nCustomers\n\n1,240\n+22% Growth', right:'Uptime\n\n99.8%\nAll systems\n\nNPS Score\n\n72/100\nTop quartile' } },
+  { id:'tpl_process',      name:'Process Flow',    layout:'title_content',  icon:'🔄',
+    preset:{ title:'Our 5-Step Process', body:'① Research & Discovery\n    Understand the problem space and user needs\n\n② Design & Prototype\n    Create wireframes and interactive prototypes\n\n③ Build & Develop\n    Implement the solution with quality checks\n\n④ Test & Validate\n    Conduct thorough testing and user validation\n\n⑤ Launch & Monitor\n    Deploy and track performance metrics' } },
+  { id:'tpl_swot',         name:'SWOT Analysis',   layout:'comparison',     icon:'🔲',
+    preset:{ title:'SWOT Analysis', lhead:'Strengths & Opportunities', rhead:'Weaknesses & Threats', left:'STRENGTHS\n• Core expertise & IP\n• Strong brand recognition\n• Loyal customer base\n\nOPPORTUNITIES\n• New market segments\n• Technology adoption\n• Strategic partnerships', right:'WEAKNESSES\n• Resource constraints\n• Limited market reach\n• Legacy systems\n\nTHREATS\n• Competitive pressure\n• Regulatory changes\n• Economic uncertainty' } },
+  { id:'tpl_timeline',     name:'Timeline',        layout:'title_content',  icon:'⏱',
+    preset:{ title:'Project Roadmap 2026', body:'Q1  Jan–Mar    Discovery, Research & Planning\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nQ2  Apr–Jun    Design, Prototype & User Testing\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nQ3  Jul–Sep    Development & Integration\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nQ4  Oct–Dec    Launch, Scale & Optimization' } },
+  { id:'tpl_team',         name:'Team Intro',      layout:'two_content',    icon:'👥',
+    preset:{ title:'Meet the Team', left:'Leadership\n\n▸ CEO — Strategy & Vision\n▸ CTO — Technology & Innovation\n▸ CFO — Finance & Operations\n▸ CMO — Marketing & Growth', right:'Specialists\n\n▸ Product Team — 8 members\n▸ Engineering — 24 members\n▸ Design — 6 members\n▸ Customer Success — 10 members' } },
+  { id:'tpl_quote',        name:'Quote/Testimonial',layout:'title_only',    icon:'💬',
+    preset:{ title:'"This solution transformed how our team operates — results exceeded every expectation."\n\n— Jane Doe, VP of Operations' } },
+  { id:'tpl_project_status',name:'Project Status', layout:'two_content',   icon:'🚦',
+    preset:{ title:'Project Alpha — Status Update', left:'✅ Completed\n\n• Milestone 1: Requirements\n• Milestone 2: Architecture\n• Milestone 3: Core Build\n• Milestone 4: Testing Phase', right:'🔄 In Progress\n\n• Sprint 5 — UI Polish\n• Integration Testing\n\n📅 Next Steps\n\n• Sprint 6: QA & Signoff\n• Production Release: Q2' } },
+  { id:'tpl_financials',   name:'Financials',      layout:'two_content',   icon:'💰',
+    preset:{ title:'Financial Overview Q1 2026', left:'Revenue & Growth\n\nTotal Revenue     $2.4M\nMoM Growth          +8%\nYoY Growth         +18%\nRecurring Rev      72%\nNew Contracts       $340K', right:'Cost & Efficiency\n\nGross Margin        68%\nEBITDA              34%\nBurn Rate         $180K\nRunway            18 mo\nROI                142%' } },
+  { id:'tpl_thankyou',     name:'Thank You',       layout:'title_slide',   icon:'🙏',
+    preset:{ title:'Thank You', subtitle:'Questions & Discussion\n\ncontact@yourcompany.com  ·  www.company.com' } },
+];
+
+// ─── PPT STATE ───
+let pptSlides = [];           // array of slide objects
+let pptCurrentIdx = -1;       // currently selected slide index
+let pptGlobalTheme = 'corporate';
+let pptGlobalFont = 'Calibri';
+let pptGlobalFontSize = 18;
+let pptCurrentMonth = 'January';
+let pptCurrentYear = new Date().getFullYear();
+let pptMonthData = {};        // monthKey → { slides, theme, font, fontSize }
+let _pptDragSrc = -1;
+let _selectedBoxId = null;    // id of selected textbox on canvas
+let _isDraggingBox = false;
+let _isResizingBox = false;
+let _dragData = {};
+let _pptSyncHandle = null;
+let _pptSyncTimer = null;
+let _pptCountdownTimer = null;
+let _pptCountdownVal = 5;
+let _pptLastMod = '';
+let _pptIgnoreRemote = false;
+
+// ─── INIT ───
+function pptInit() {
+  // Populate year dropdowns
+  const yr = new Date().getFullYear();
+  ['pptYearSel','pptPropYear'].forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.innerHTML = '';
+    for(let y = yr - 2; y <= yr + 3; y++) {
+      const o = document.createElement('option');
+      o.value = y; o.textContent = y;
+      if(y === yr) o.selected = true;
+      el.appendChild(o);
+    }
+  });
+
+  // Set month selects to current month
+  const curMonthIdx = new Date().getMonth();
+  ['pptMonthSel','pptPropMonth'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.selectedIndex = curMonthIdx;
+  });
+  pptCurrentMonth = PPT_MONTH_NAMES[curMonthIdx];
+  pptCurrentYear = yr;
+
+  // Populate font dropdowns
+  PPT_FONTS.forEach(f => {
+    ['pptBoxFont','pptGlobalFont'].forEach(id => {
+      const sel = document.getElementById(id);
+      if(!sel) return;
+      const o = document.createElement('option');
+      o.value = f; o.textContent = f;
+      if(f === pptGlobalFont) o.selected = true;
+      sel.appendChild(o);
+    });
+  });
+
+  // Populate font size dropdowns
+  PPT_SIZES.forEach(s => {
+    ['pptBoxSize','pptGlobalSize'].forEach(id => {
+      const sel = document.getElementById(id);
+      if(!sel) return;
+      const o = document.createElement('option');
+      o.value = s; o.textContent = s;
+      if(s === pptGlobalFontSize) o.selected = true;
+      sel.appendChild(o);
+    });
+  });
+
+  // Build theme swatches
+  pptRenderThemeSwatches();
+  // Build templates grid
+  pptRenderTemplatesGrid();
+
+  // Sync toolbar month to prop month
+  document.getElementById('pptMonthSel').addEventListener('change', () => {
+    document.getElementById('pptPropMonth').value = document.getElementById('pptMonthSel').value;
+    pptMonthChanged();
+  });
+  document.getElementById('pptYearSel').addEventListener('change', () => {
+    document.getElementById('pptPropYear').value = document.getElementById('pptYearSel').value;
+    pptMonthChanged();
+  });
+  document.getElementById('pptPropMonth').addEventListener('change', () => {
+    document.getElementById('pptMonthSel').value = document.getElementById('pptPropMonth').value;
+    pptMonthChanged();
+  });
+  document.getElementById('pptPropYear').addEventListener('change', () => {
+    document.getElementById('pptYearSel').value = document.getElementById('pptPropYear').value;
+    pptMonthChanged();
+  });
+
+  // Canvas click outside deselects
+  document.getElementById('pptCanvas').addEventListener('mousedown', (e) => {
+    if(e.target === document.getElementById('pptCanvas')) pptDeselectBox();
+  });
+
+  // Load data
+  pptLoadFromStorage().then(() => {
+    // Subscribe to Firebase if ready
+    if(window._fbReady && window.fbPPTSubscribe) {
+      window.fbPPTSubscribe(data => {
+        if(_pptIgnoreRemote) return;
+        _pptApplyRemoteData(data);
+      });
+    }
+  });
+}
+
+// ─── MONTH KEY ───
+function pptGetMonthKey() {
+  return `${pptCurrentMonth} ${pptCurrentYear}`;
+}
+
+// ─── MONTH CHANGED ───
+async function pptMonthChanged() {
+  const m = document.getElementById('pptPropMonth')?.value || document.getElementById('pptMonthSel')?.value || 'January';
+  const y = parseInt(document.getElementById('pptPropYear')?.value || document.getElementById('pptYearSel')?.value || new Date().getFullYear());
+  pptCurrentMonth = m;
+  pptCurrentYear = y;
+
+  // Save current slides to current month before switching
+  // (already handled because we save on every change)
+
+  // Load data for new month
+  await pptLoadMonthData();
+
+  const hint = document.getElementById('pptMonthHint');
+  if(hint) hint.textContent = `Loaded: ${pptGetMonthKey()} (${pptSlides.length} slides)`;
+}
+
+// ─── LOAD/SAVE ───
+async function pptLoadFromStorage() {
+  // Try Firebase first
+  if(window._fbReady && window.fbPPTLoad) {
+    try {
+      const allData = await window.fbPPTLoad(null);
+      if(allData) {
+        pptMonthData = {};
+        Object.entries(allData).forEach(([k, v]) => {
+          if(k !== 'updatedAt') pptMonthData[k] = v;
+        });
+        pptGlobalTheme = allData._globalTheme || 'corporate';
+        pptGlobalFont = allData._globalFont || 'Calibri';
+        pptGlobalFontSize = parseInt(allData._globalFontSize) || 18;
+      }
+    } catch(e) {}
+  }
+
+  // Fallback to localStorage
+  if(Object.keys(pptMonthData).length === 0) {
+    try {
+      const saved = localStorage.getItem('wed_ppt_v3');
+      if(saved) {
+        const parsed = JSON.parse(saved);
+        pptMonthData = parsed.months || {};
+        pptGlobalTheme = parsed.globalTheme || 'corporate';
+        pptGlobalFont = parsed.globalFont || 'Calibri';
+        pptGlobalFontSize = parseInt(parsed.globalFontSize) || 18;
+      }
+    } catch(e) {}
+  }
+
+  await pptLoadMonthData();
+}
+
+async function pptLoadMonthData() {
+  const key = pptGetMonthKey();
+  const monthEntry = pptMonthData[key];
+  if(monthEntry) {
+    try {
+      pptSlides = typeof monthEntry.slides === 'string' ? JSON.parse(monthEntry.slides) : (monthEntry.slides || []);
+      if(monthEntry.theme) pptGlobalTheme = monthEntry.theme;
+      if(monthEntry.font) pptGlobalFont = monthEntry.font;
+      if(monthEntry.fontSize) pptGlobalFontSize = parseInt(monthEntry.fontSize) || 18;
+    } catch(e) { pptSlides = []; }
+  } else {
+    pptSlides = [];
+  }
+  if(pptSlides.length > 0 && pptCurrentIdx < 0) pptCurrentIdx = 0;
+  else if(pptSlides.length === 0) pptCurrentIdx = -1;
+  else pptCurrentIdx = Math.min(pptCurrentIdx, pptSlides.length - 1);
+
+  pptSyncFontControls();
+  pptRender();
+
+  const hint = document.getElementById('pptMonthHint');
+  if(hint) hint.textContent = pptSlides.length > 0 ? `${pptGetMonthKey()}: ${pptSlides.length} slide${pptSlides.length!==1?'s':''}` : `No slides yet for ${pptGetMonthKey()}`;
+}
+
+function pptSaveLocal() {
+  const data = {
+    months: pptMonthData,
+    globalTheme: pptGlobalTheme,
+    globalFont: pptGlobalFont,
+    globalFontSize: pptGlobalFontSize,
+  };
+  try { localStorage.setItem('wed_ppt_v3', JSON.stringify(data)); } catch(e) {}
+}
+
+function pptSaveCurrentMonth() {
+  const key = pptGetMonthKey();
+  pptMonthData[key] = {
+    slides: JSON.stringify(pptSlides),
+    theme: pptGlobalTheme,
+    font: pptGlobalFont,
+    fontSize: pptGlobalFontSize,
+    updatedAt: Date.now(),
+  };
+  pptSaveLocal();
+}
+
+async function pptSaveAndUpdate() {
+  pptSaveCurrentMonth();
+  const btn = document.getElementById('pptSaveUpdateBtn');
+  if(btn) { btn.disabled = true; btn.textContent = '⏳ Saving…'; }
+
+  let ok = false;
+  if(window._fbReady && window.fbPPTSave) {
+    _pptIgnoreRemote = true;
+    const key = pptGetMonthKey();
+    ok = await window.fbPPTSave(
+      key,
+      JSON.stringify(pptSlides),
+      pptGlobalTheme, pptGlobalFont, pptGlobalFontSize
+    );
+    // Globals are saved together with month data in fbPPTSave
+    setTimeout(() => { _pptIgnoreRemote = false; }, 1500);
+  }
+
+  if(btn) { btn.disabled = false; btn.textContent = '💾 Save & Update'; }
+  pptShowSaveBar(ok ? 'ok' : 'local',
+    ok ? `✅ Saved to Firebase! Team members will see updated slides for ${pptGetMonthKey()} on refresh.`
+       : `✅ Saved locally. Connect Firebase to sync with your team.`
+  );
+}
+
+function pptShowSaveBar(type, msg) {
+  const bar = document.getElementById('pptSaveBar');
+  if(!bar) return;
+  bar.className = `ppt-save-bar ${type === 'ok' ? 'ok' : 'ok'}`;
+  bar.textContent = msg;
+  bar.style.display = 'block';
+  setTimeout(() => { bar.style.display = 'none'; }, 5000);
+}
+
+function _pptApplyRemoteData(allData) {
+  if(!allData) return;
+  const key = pptGetMonthKey();
+  if(allData[key]) {
+    pptMonthData[key] = allData[key];
+    // Only update slides if month matches
+    try {
+      const newSlides = typeof allData[key].slides === 'string' ? JSON.parse(allData[key].slides) : (allData[key].slides || []);
+      pptSlides = newSlides;
+      if(pptCurrentIdx >= pptSlides.length) pptCurrentIdx = pptSlides.length - 1;
+      pptRender();
+    } catch(e) {}
+  }
+}
+
+function pptSyncFontControls() {
+  ['pptBoxFont','pptGlobalFont'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = pptGlobalFont;
+  });
+  ['pptBoxSize','pptGlobalSize'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = pptGlobalFontSize;
+  });
+}
+
+// ─── EMPTY SLIDE ───
+function pptEmptySlide(layout) {
+  const layoutDef = PPT_LAYOUT_DEFS[layout] || PPT_LAYOUT_DEFS.title_content;
+  // Deep clone the default boxes, assign fresh IDs
+  const boxes = layoutDef.boxes.map(b => ({
+    ...b,
+    id: b.id + '_' + Date.now() + '_' + Math.floor(Math.random()*9999),
+    text: '',
+    placeholder: b.placeholder,
+    fontFamily: pptGlobalFont,
+    fontSize: b.fontSize || pptGlobalFontSize,
+    fontWeight: b.fontWeight || 'normal',
+    italic: false,
+    underline: false,
+    color: null,
+    align: b.align || 'left',
+  }));
+  return {
+    id: 'slide_' + Date.now() + '_' + Math.floor(Math.random()*9999),
+    layout,
+    boxes,
+    notes: '',
+  };
+}
+
+// ─── RENDER ORCHESTRATOR ───
+function pptRender() {
+  pptRenderThemeSwatches();
+  pptRenderTemplatesGrid();
+  pptRenderThumbs();
+  pptRenderCanvas();
+  pptRenderStats();
+  const total = pptSlides.length;
+  const el = document.getElementById('pptSlideCount');
+  if(el) el.textContent = `${total} slide${total!==1?'s':''}`;
+}
+
+// ─── THEME SWATCHES ───
+function pptRenderThemeSwatches() {
+  const wrap = document.getElementById('pptThemeSwatches');
+  if(!wrap) return;
+  wrap.innerHTML = Object.entries(PPT_THEMES).map(([k, t]) =>
+    `<div class="theme-swatch ${k===pptGlobalTheme?'active':''}" style="background:${t.grad}" onclick="pptSetTheme('${k}')" title="${t.name}">
+       <span class="theme-swatch-label">${t.icon} ${t.name.split(' ')[0]}</span>
+     </div>`
+  ).join('');
+}
+
+function pptSetTheme(key) {
+  pptGlobalTheme = key;
+  pptSaveCurrentMonth();
+  pptRender();
+}
+
+// ─── TEMPLATES GRID ───
+// ─── PPT-style layout SVG thumbnails (like MS PowerPoint template picker) ───
+function pptLayoutSVG(layoutKey, t) {
+  const bg = t.bg, acc = t.accent, hd = t.heading, tx = t.text, br = t.bar;
+  const faded = acc + '44';
+  const svgs = {
+    title_slide: `
+      <rect width="100" height="56" fill="${bg}"/>
+      <rect y="50" width="100" height="4" fill="${acc}"/>
+      <rect y="0" width="100" height="1" fill="${acc}"/>
+      <rect x="28" y="14" width="44" height="4" rx="1" fill="${hd}" opacity=".85"/>
+      <rect x="34" y="20" width="32" height="2" rx="1" fill="${tx}" opacity=".55"/>
+      <rect x="34" y="24" width="24" height="1.5" rx="1" fill="${tx}" opacity=".35"/>
+      <rect x="38" y="11" width="24" height="1.5" rx="1" fill="${acc}" opacity=".7"/>`,
+    title_content: `
+      <rect width="100" height="56" fill="${bg}"/>
+      <rect y="50" width="100" height="4" fill="${acc}"/>
+      <rect x="5" y="5" width="55" height="4" rx="1" fill="${hd}" opacity=".85"/>
+      <rect x="5" y="10" width="20" height="1.5" rx="1" fill="${acc}" opacity=".9"/>
+      <rect x="5" y="14" width="88" height="2" rx="1" fill="${tx}" opacity=".4"/>
+      <rect x="5" y="18" width="80" height="2" rx="1" fill="${tx}" opacity=".35"/>
+      <rect x="5" y="22" width="85" height="2" rx="1" fill="${tx}" opacity=".3"/>
+      <rect x="5" y="26" width="75" height="2" rx="1" fill="${tx}" opacity=".25"/>
+      <rect x="5" y="30" width="82" height="2" rx="1" fill="${tx}" opacity=".3"/>
+      <rect x="5" y="34" width="68" height="2" rx="1" fill="${tx}" opacity=".25"/>`,
+    two_content: `
+      <rect width="100" height="56" fill="${bg}"/>
+      <rect y="50" width="100" height="4" fill="${acc}"/>
+      <rect x="5" y="5" width="55" height="4" rx="1" fill="${hd}" opacity=".85"/>
+      <rect x="5" y="11" width="20" height="1.5" rx="1" fill="${acc}"/>
+      <rect x="5" y="15" width="43" height="2" rx="1" fill="${tx}" opacity=".4"/>
+      <rect x="5" y="19" width="40" height="2" rx="1" fill="${tx}" opacity=".35"/>
+      <rect x="5" y="23" width="43" height="2" rx="1" fill="${tx}" opacity=".3"/>
+      <rect x="5" y="27" width="38" height="2" rx="1" fill="${tx}" opacity=".25"/>
+      <rect x="52" y="15" width="43" height="2" rx="1" fill="${tx}" opacity=".4"/>
+      <rect x="52" y="19" width="40" height="2" rx="1" fill="${tx}" opacity=".35"/>
+      <rect x="52" y="23" width="43" height="2" rx="1" fill="${tx}" opacity=".3"/>
+      <rect x="52" y="27" width="35" height="2" rx="1" fill="${tx}" opacity=".25"/>
+      <line x1="50" y1="13" x2="50" y2="44" stroke="${acc}" stroke-width=".8" opacity=".4"/>`,
+    comparison: `
+      <rect width="100" height="56" fill="${bg}"/>
+      <rect y="50" width="100" height="4" fill="${acc}"/>
+      <rect x="5" y="5" width="55" height="4" rx="1" fill="${hd}" opacity=".85"/>
+      <rect x="5" y="12" width="42" height="4" rx="1" fill="${acc}" opacity=".35"/>
+      <rect x="53" y="12" width="42" height="4" rx="1" fill="${br}" opacity=".35"/>
+      <rect x="7" y="12" width="22" height="4" rx="1" fill="${hd}" opacity=".6"/>
+      <rect x="55" y="12" width="22" height="4" rx="1" fill="${hd}" opacity=".6"/>
+      <rect x="5" y="18" width="42" height="2" rx="1" fill="${tx}" opacity=".35"/>
+      <rect x="5" y="22" width="38" height="2" rx="1" fill="${tx}" opacity=".3"/>
+      <rect x="5" y="26" width="40" height="2" rx="1" fill="${tx}" opacity=".25"/>
+      <rect x="53" y="18" width="42" height="2" rx="1" fill="${tx}" opacity=".35"/>
+      <rect x="53" y="22" width="38" height="2" rx="1" fill="${tx}" opacity=".3"/>
+      <rect x="53" y="26" width="40" height="2" rx="1" fill="${tx}" opacity=".25"/>`,
+    title_only: `
+      <rect width="100" height="56" fill="${bg}"/>
+      <rect y="50" width="100" height="4" fill="${acc}"/>
+      <rect x="15" y="22" width="70" height="6" rx="1.5" fill="${hd}" opacity=".85"/>
+      <rect x="20" y="30" width="60" height="2.5" rx="1" fill="${tx}" opacity=".45"/>`,
+    section_header: `
+      <rect width="100" height="56" fill="${bg}"/>
+      <rect y="0" width="100" height="16" fill="${acc}" opacity=".85"/>
+      <rect x="5" y="4" width="35" height="3" rx="1" fill="${hd}" opacity=".8"/>
+      <rect x="8" y="24" width="60" height="7" rx="1.5" fill="${hd}" opacity=".9"/>
+      <rect x="12" y="34" width="45" height="2.5" rx="1" fill="${tx}" opacity=".5"/>
+      <rect y="50" width="100" height="4" fill="${acc}"/>`,
+    blank: `
+      <rect width="100" height="56" fill="${bg}"/>
+      <rect y="50" width="100" height="4" fill="${acc}" opacity=".4"/>
+      <rect x="20" y="25" width="60" height="6" rx="1" fill="${hd}" opacity=".12"/>`,
+    content_caption: `
+      <rect width="100" height="56" fill="${bg}"/>
+      <rect y="50" width="100" height="4" fill="${acc}"/>
+      <rect x="5" y="5" width="58" height="43" rx="2" fill="${acc}" opacity=".12" stroke="${acc}" stroke-width=".5"/>
+      <rect x="8" y="8" width="30" height="3" rx="1" fill="${hd}" opacity=".7"/>
+      <rect x="8" y="14" width="50" height="2" rx="1" fill="${tx}" opacity=".4"/>
+      <rect x="8" y="18" width="45" height="2" rx="1" fill="${tx}" opacity=".35"/>
+      <rect x="8" y="22" width="48" height="2" rx="1" fill="${tx}" opacity=".3"/>
+      <rect x="68" y="5" width="27" height="5" rx="1" fill="${hd}" opacity=".7"/>
+      <rect x="68" y="13" width="27" height="2" rx="1" fill="${tx}" opacity=".4"/>
+      <rect x="68" y="17" width="24" height="2" rx="1" fill="${tx}" opacity=".35"/>
+      <rect x="68" y="21" width="26" height="2" rx="1" fill="${tx}" opacity=".3"/>`,
+    picture_caption: `
+      <rect width="100" height="56" fill="${bg}"/>
+      <rect y="50" width="100" height="4" fill="${acc}"/>
+      <rect x="5" y="5" width="58" height="43" rx="2" fill="${acc}" opacity=".18" stroke="${acc}" stroke-width=".8"/>
+      <text x="25" y="31" font-size="10" fill="${acc}" opacity=".5">🖼</text>
+      <rect x="68" y="5" width="27" height="5" rx="1" fill="${hd}" opacity=".7"/>
+      <rect x="68" y="13" width="27" height="2" rx="1" fill="${tx}" opacity=".4"/>
+      <rect x="68" y="17" width="24" height="2" rx="1" fill="${tx}" opacity=".35"/>
+      <rect x="68" y="21" width="22" height="2" rx="1" fill="${tx}" opacity=".3"/>
+      <rect x="68" y="25" width="25" height="2" rx="1" fill="${tx}" opacity=".25"/>`,
+  };
+  return svgs[layoutKey] || svgs.title_content;
+}
+
+function pptTemplateSVG(tpl, t) {
+  // Map template to its layout key for the visual
+  const layoutKey = tpl.layout || 'title_content';
+  const innerSVG = pptLayoutSVG(layoutKey, t);
+  return `<svg viewBox="0 0 100 56" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${innerSVG}</svg>`;
+}
+
+function pptRenderTemplatesGrid() {
+  const grid = document.getElementById('pptTemplatesGrid');
+  if(!grid) return;
+  const t = PPT_THEMES[pptGlobalTheme] || PPT_THEMES.corporate;
+  grid.innerHTML = PPT_TEMPLATES.map(tpl => {
+    const svg = pptTemplateSVG(tpl, t);
+    return `<div class="template-card" onclick="pptApplyTemplate('${tpl.id}')" title="${tpl.name}">
+      <div class="template-card-svg">${svg}</div>
+      <div class="template-card-label">${tpl.icon} ${tpl.name}</div>
+    </div>`;
+  }).join('');
+}
+
+function pptApplyTemplate(tplId) {
+  const tpl = PPT_TEMPLATES.find(t => t.id === tplId);
+  if(!tpl) return;
+  const slide = pptEmptySlide(tpl.layout);
+  // Apply preset text values
+  if(tpl.preset) {
+    Object.entries(tpl.preset).forEach(([k, v]) => {
+      const box = slide.boxes.find(b => b.id.startsWith(k + '_'));
+      if(box) box.text = v;
+    });
+  }
+  const insertAt = pptCurrentIdx >= 0 ? pptCurrentIdx + 1 : pptSlides.length;
+  pptSlides.splice(insertAt, 0, slide);
+  pptCurrentIdx = insertAt;
+  pptSaveCurrentMonth();
+  pptRender();
+}
+
+// ─── THUMBNAILS ───
+function pptRenderThumbs() {
+  const list = document.getElementById('pptSlideList');
+  if(!list) return;
+  if(pptSlides.length === 0) {
+    list.innerHTML = `<div style="text-align:center;padding:20px 8px;color:var(--muted);font-size:10px;line-height:1.7;">No slides for<br><b>${pptGetMonthKey()}</b><br>Add one above.</div>`;
+    return;
+  }
+  const t = PPT_THEMES[pptGlobalTheme] || PPT_THEMES.corporate;
+  list.innerHTML = pptSlides.map((slide, i) => {
+    const isActive = i === pptCurrentIdx;
+    const firstBox = slide.boxes && slide.boxes[0];
+    const label = (firstBox && firstBox.text) ? firstBox.text.slice(0, 28) : (PPT_LAYOUT_DEFS[slide.layout]?.label || 'Slide');
+    return `<div class="ppt-slide-thumb ${isActive?'active':''}" id="pptThumb_${i}"
+       onclick="pptSelectSlide(${i})" draggable="true"
+       ondragstart="_pptDragSrc=${i};this.classList.add('dragging')"
+       ondragend="this.classList.remove('dragging');document.querySelectorAll('.ppt-slide-thumb').forEach(e=>e.classList.remove('drag-over'))"
+       ondragover="event.preventDefault();document.querySelectorAll('.ppt-slide-thumb').forEach(e=>e.classList.remove('drag-over'));this.classList.add('drag-over')"
+       ondrop="event.preventDefault();this.classList.remove('drag-over');pptReorder(_pptDragSrc,${i})">
+      <div class="ppt-thumb-num">${i+1}</div>
+      <div class="ppt-thumb-preview" style="background:${t.bg};">
+        <div style="width:100%;height:100%;padding:5%;display:flex;flex-direction:column;justify-content:center;gap:3%;">
+          <div style="color:${t.heading};font-size:7px;font-weight:700;font-family:'${pptGlobalFont}',sans-serif;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;">${label}</div>
+          <div style="width:30%;height:2px;background:${t.accent};border-radius:1px;opacity:.8;"></div>
+          ${slide.boxes && slide.boxes[1] ? `<div style="color:${t.text};font-size:5px;font-family:'${pptGlobalFont}',sans-serif;overflow:hidden;opacity:.7;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;">${(slide.boxes[1].text||'').slice(0,60)}</div>` : ''}
+        </div>
+      </div>
+      <div class="ppt-thumb-lbl">${PPT_LAYOUT_DEFS[slide.layout]?.label || slide.layout}</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── CANVAS RENDER ───
+function pptRenderCanvas() {
+  const canvas = document.getElementById('pptCanvas');
+  if(!canvas) return;
+
+  if(pptSlides.length === 0 || pptCurrentIdx < 0 || !pptSlides[pptCurrentIdx]) {
+    canvas.innerHTML = `<div class="ppt-canvas-placeholder">Add or select a slide to start editing</div>`;
+    _selectedBoxId = null;
+    pptUpdateDeleteBtn();
+    return;
+  }
+
+  const slide = pptSlides[pptCurrentIdx];
+  const t = PPT_THEMES[pptGlobalTheme] || PPT_THEMES.corporate;
+
+  // Build canvas HTML
+  canvas.style.background = t.bg;
+  if(slide._customHtml) {
+    canvas.innerHTML = slide._customHtml;
+  } else {
+    canvas.innerHTML = pptBuildSlideHTML(slide, t);
+  }
+
+  // Attach all textbox interactivity
+  slide.boxes.forEach(box => {
+    pptAttachBoxEvents(box.id);
+  });
+
+  pptUpdateStats();
+  // Sync HTML editor whenever canvas renders
+  setTimeout(pptHtmlSyncToSlide, 60);
+}
+
+function pptBuildSlideHTML(slide, t) {
+  // Slide background decorations based on theme
+  let bgDecor = `<div class="slide-bg">${pptThemeDecoration(t)}</div>`;
+
+  // Render each textbox
+  let boxes = (slide.boxes || []).map(box => pptRenderBox(box, t)).join('');
+
+  return bgDecor + boxes;
+}
+
+function pptThemeDecoration(t) {
+  const tKey = pptGlobalTheme;
+  // Each theme has distinct decoration matching its identity
+  const decorations = {
+    corporate: `
+      <div style="position:absolute;bottom:0;left:0;right:0;height:4%;background:${t.accent};"></div>
+      <div style="position:absolute;top:0;left:0;width:35%;height:1.2%;background:${t.accent};"></div>
+      <div style="position:absolute;top:0;left:35%;right:0;height:1.2%;background:${t.bar};opacity:.5;"></div>
+      <div style="position:absolute;bottom:4%;left:0;right:0;height:.4%;background:${t.accent};opacity:.4;"></div>`,
+    slate: `
+      <div style="position:absolute;bottom:0;left:0;right:0;height:3%;background:${t.bar};"></div>
+      <div style="position:absolute;top:0;left:0;right:0;height:.8%;background:${t.accent};opacity:.5;"></div>
+      <div style="position:absolute;top:0;right:0;width:18%;height:100%;background:linear-gradient(180deg,${t.accent}18,transparent);"></div>`,
+    royal: `
+      <div style="position:absolute;bottom:0;left:0;right:0;height:5%;background:linear-gradient(90deg,${t.bar},${t.accent});"></div>
+      <div style="position:absolute;top:0;left:0;right:0;height:1%;background:${t.accent};"></div>
+      <div style="position:absolute;top:-8%;right:-5%;width:28%;aspect-ratio:1;border-radius:50%;background:${t.accent};opacity:.09;"></div>
+      <div style="position:absolute;bottom:5%;left:-5%;width:18%;aspect-ratio:1;border-radius:50%;background:${t.bar};opacity:.12;"></div>`,
+    crimson: `
+      <div style="position:absolute;bottom:0;left:0;right:0;height:4%;background:${t.accent};"></div>
+      <div style="position:absolute;top:0;left:0;width:100%;height:.8%;background:${t.accent};"></div>
+      <div style="position:absolute;top:0;left:0;width:4%;height:100%;background:linear-gradient(180deg,${t.accent}33,transparent);"></div>`,
+    forest: `
+      <div style="position:absolute;bottom:0;left:0;right:0;height:4%;background:${t.accent};opacity:.8;"></div>
+      <div style="position:absolute;top:0;left:0;right:0;height:.8%;background:${t.accent};"></div>
+      <div style="position:absolute;top:0;left:0;width:22%;height:100%;background:linear-gradient(90deg,${t.bar}22,transparent);"></div>`,
+    midnight: `
+      <div style="position:absolute;bottom:0;left:0;right:0;height:4%;background:linear-gradient(90deg,${t.accent},${t.bar});"></div>
+      <div style="position:absolute;top:0;left:0;right:0;height:.8%;background:${t.accent};opacity:.6;"></div>
+      <div style="position:absolute;top:-15%;right:-8%;width:35%;aspect-ratio:1;border-radius:50%;background:${t.accent};opacity:.06;"></div>`,
+    gold: `
+      <div style="position:absolute;bottom:0;left:0;right:0;height:4%;background:${t.accent};"></div>
+      <div style="position:absolute;top:0;left:0;right:0;height:.8%;background:${t.accent};"></div>
+      <div style="position:absolute;bottom:4%;left:5%;right:5%;height:.3%;background:${t.accent};opacity:.4;"></div>
+      <div style="position:absolute;top:0;right:0;width:30%;height:100%;background:linear-gradient(270deg,${t.accent}0A,transparent);"></div>`,
+    clean: `
+      <div style="position:absolute;bottom:0;left:0;right:0;height:3.5%;background:${t.accent};"></div>
+      <div style="position:absolute;top:0;left:0;right:0;height:.6%;background:${t.accent};"></div>
+      <div style="position:absolute;top:.6%;left:0;width:12%;height:.4%;background:${t.accent};opacity:.4;"></div>`,
+    ocean: `
+      <div style="position:absolute;bottom:0;left:0;right:0;height:4%;background:${t.accent};"></div>
+      <div style="position:absolute;top:0;left:0;right:0;height:.8%;background:${t.accent};"></div>
+      <div style="position:absolute;top:0;right:0;width:25%;height:100%;background:linear-gradient(270deg,${t.accent}15,transparent);"></div>
+      <div style="position:absolute;bottom:4%;left:0;right:0;height:.3%;background:${t.accent};opacity:.4;"></div>`,
+  };
+  return decorations[tKey] || decorations.corporate;
+}
+
+function pptRenderBox(box, t) {
+  const isSelected = box.id === _selectedBoxId;
+  const text = box.text || '';
+  const fontFamily = box.fontFamily || pptGlobalFont;
+  const fontSize = box.fontSize || pptGlobalFontSize;
+  const fontWeight = box.fontWeight || 'normal';
+  const italic = box.italic ? 'italic' : 'normal';
+  const underline = box.underline ? 'underline' : 'none';
+  const color = box.color || t.text || '#FFFFFF';
+  // Title boxes get heading color by default
+  const textColor = box.color ? box.color : (box.type === 'title' || box.type === 'heading' ? (t.heading || '#FFFFFF') : (t.text || '#FFFFFF'));
+  const align = box.align || 'left';
+
+  // Position in percent of canvas
+  const style = `left:${box.x}%;top:${box.y}%;width:${box.w}%;height:${box.h}%;`;
+
+  // Type badge label
+  const typeLabels = { title:'TITLE', subtitle:'SUBTITLE', body:'CONTENT', heading:'HEADING', caption:'CAPTION', picture:'PICTURE' };
+  const typeBadge = typeLabels[box.type] || '';
+
+  return `<div class="ppt-textbox ${isSelected?'selected':''}" 
+      id="box_${box.id}" 
+      data-box-id="${box.id}"
+      style="${style}"
+      onmousedown="pptBoxMouseDown(event, '${box.id}')">
+    <div class="ppt-textbox-border"></div>
+    <div class="ppt-textbox-type-badge">${typeBadge}</div>
+    <button class="ppt-textbox-delete" onclick="pptDeleteBox('${box.id}');event.stopPropagation();" title="Delete this text box">×</button>
+    <div class="ppt-textbox-content" 
+         id="boxcontent_${box.id}"
+         contenteditable="true"
+         data-placeholder="${box.placeholder || 'Click to edit'}"
+         data-box-id="${box.id}"
+         style="font-family:'${fontFamily}',sans-serif;font-size:${fontSize}px;font-weight:${fontWeight};font-style:${italic};text-decoration:${underline};color:${textColor};text-align:${align};"
+         oninput="pptBoxTextInput('${box.id}', this)"
+         onmousedown="event.stopPropagation()"
+         onfocus="pptSelectBox('${box.id}')">${escapeHtml(text)}</div>
+    <!-- Resize handles -->
+    <div class="ppt-resize-handle nw" onmousedown="pptResizeStart(event,'${box.id}','nw')"></div>
+    <div class="ppt-resize-handle n"  onmousedown="pptResizeStart(event,'${box.id}','n')"></div>
+    <div class="ppt-resize-handle ne" onmousedown="pptResizeStart(event,'${box.id}','ne')"></div>
+    <div class="ppt-resize-handle e"  onmousedown="pptResizeStart(event,'${box.id}','e')"></div>
+    <div class="ppt-resize-handle se" onmousedown="pptResizeStart(event,'${box.id}','se')"></div>
+    <div class="ppt-resize-handle s"  onmousedown="pptResizeStart(event,'${box.id}','s')"></div>
+    <div class="ppt-resize-handle sw" onmousedown="pptResizeStart(event,'${box.id}','sw')"></div>
+    <div class="ppt-resize-handle w"  onmousedown="pptResizeStart(event,'${box.id}','w')"></div>
+  </div>`;
+}
+
+function escapeHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+// ─── BOX EVENTS ───
+function pptAttachBoxEvents(boxId) {
+  // Box move dragging is handled via global mousedown/mousemove/mouseup
+}
+
+function pptBoxMouseDown(e, boxId) {
+  if(e.target.classList.contains('ppt-resize-handle') || e.target.classList.contains('ppt-textbox-delete')) return;
+  if(e.target.classList.contains('ppt-textbox-content')) {
+    pptSelectBox(boxId);
+    return; // Let contenteditable handle it
+  }
+  e.preventDefault();
+  pptSelectBox(boxId);
+  _isDraggingBox = true;
+  const canvas = document.getElementById('pptCanvas');
+  const rect = canvas.getBoundingClientRect();
+  const box = pptGetBox(boxId);
+  if(!box) return;
+  _dragData = {
+    boxId,
+    startMouseX: (e.clientX - rect.left) / rect.width * 100,
+    startMouseY: (e.clientY - rect.top)  / rect.height * 100,
+    startX: box.x,
+    startY: box.y,
+  };
+  document.addEventListener('mousemove', pptBoxDragMove);
+  document.addEventListener('mouseup',   pptBoxDragEnd);
+}
+
+function pptBoxDragMove(e) {
+  if(!_isDraggingBox) return;
+  const canvas = document.getElementById('pptCanvas');
+  if(!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / rect.width * 100;
+  const my = (e.clientY - rect.top)  / rect.height * 100;
+  const dx = mx - _dragData.startMouseX;
+  const dy = my - _dragData.startMouseY;
+  const box = pptGetBox(_dragData.boxId);
+  if(!box) return;
+  box.x = Math.max(0, Math.min(100 - box.w, _dragData.startX + dx));
+  box.y = Math.max(0, Math.min(100 - box.h, _dragData.startY + dy));
+  // Update DOM position directly (no full re-render for performance)
+  const el = document.getElementById(`box_${_dragData.boxId}`);
+  if(el) { el.style.left = box.x + '%'; el.style.top = box.y + '%'; }
+}
+
+function pptBoxDragEnd(e) {
+  if(!_isDraggingBox) return;
+  _isDraggingBox = false;
+  document.removeEventListener('mousemove', pptBoxDragMove);
+  document.removeEventListener('mouseup',   pptBoxDragEnd);
+  pptSaveCurrentMonth();
+  pptRenderThumbs();
+}
+
+// ─── RESIZE ───
+function pptResizeStart(e, boxId, handle) {
+  e.preventDefault();
+  e.stopPropagation();
+  pptSelectBox(boxId);
+  _isResizingBox = true;
+  const canvas = document.getElementById('pptCanvas');
+  const rect = canvas.getBoundingClientRect();
+  const box = pptGetBox(boxId);
+  if(!box) return;
+  _dragData = {
+    boxId, handle,
+    startMouseX: (e.clientX - rect.left) / rect.width * 100,
+    startMouseY: (e.clientY - rect.top)  / rect.height * 100,
+    startX: box.x, startY: box.y, startW: box.w, startH: box.h,
+  };
+  document.addEventListener('mousemove', pptResizeMove);
+  document.addEventListener('mouseup',   pptResizeEnd);
+}
+
+function pptResizeMove(e) {
+  if(!_isResizingBox) return;
+  const canvas = document.getElementById('pptCanvas');
+  if(!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / rect.width * 100;
+  const my = (e.clientY - rect.top)  / rect.height * 100;
+  const dx = mx - _dragData.startMouseX;
+  const dy = my - _dragData.startMouseY;
+  const box = pptGetBox(_dragData.boxId);
+  if(!box) return;
+  const h = _dragData.handle;
+  let {startX:x, startY:y, startW:w, startH:hh} = _dragData;
+  const MIN = 8;
+
+  if(h.includes('e'))  w = Math.max(MIN, w + dx);
+  if(h.includes('s'))  hh = Math.max(MIN, hh + dy);
+  if(h.includes('w'))  { const dw = Math.min(dx, w - MIN); x = x + dw; w = w - dw; }
+  if(h.includes('n'))  { const dh = Math.min(dy, hh - MIN); y = y + dh; hh = hh - dh; }
+
+  box.x = Math.max(0, x); box.y = Math.max(0, y);
+  box.w = Math.min(100 - box.x, w); box.h = Math.min(100 - box.y, hh);
+
+  const el = document.getElementById(`box_${_dragData.boxId}`);
+  if(el) {
+    el.style.left   = box.x + '%'; el.style.top    = box.y + '%';
+    el.style.width  = box.w + '%'; el.style.height = box.h + '%';
+  }
+}
+
+function pptResizeEnd() {
+  if(!_isResizingBox) return;
+  _isResizingBox = false;
+  document.removeEventListener('mousemove', pptResizeMove);
+  document.removeEventListener('mouseup',   pptResizeEnd);
+  pptSaveCurrentMonth();
+  pptRenderThumbs();
+}
+
+// ─── SELECTION ───
+function pptSelectBox(boxId) {
+  if(_selectedBoxId === boxId) return;
+  _selectedBoxId = boxId;
+  // Update selection visuals
+  document.querySelectorAll('.ppt-textbox').forEach(el => el.classList.remove('selected'));
+  const el = document.getElementById(`box_${boxId}`);
+  if(el) el.classList.add('selected');
+  // Show font panel for selected box
+  pptShowBoxFontPanel(boxId);
+  pptUpdateDeleteBtn();
+}
+
+function pptDeselectBox() {
+  _selectedBoxId = null;
+  document.querySelectorAll('.ppt-textbox').forEach(el => el.classList.remove('selected'));
+  pptShowBoxFontPanel(null);
+  pptUpdateDeleteBtn();
+}
+
+function pptShowBoxFontPanel(boxId) {
+  const fontSec = document.getElementById('propFontSec');
+  const addSec  = document.getElementById('propAddBoxSec');
+  if(!fontSec || !addSec) return;
+  if(!boxId) {
+    fontSec.style.display = 'none';
+    addSec.style.display = 'block';
+    return;
+  }
+  fontSec.style.display = 'block';
+  addSec.style.display = 'none';
+  const box = pptGetBox(boxId);
+  if(!box) return;
+  const fontSel = document.getElementById('pptBoxFont');
+  const sizeSel = document.getElementById('pptBoxSize');
+  if(fontSel) fontSel.value = box.fontFamily || pptGlobalFont;
+  if(sizeSel) sizeSel.value = box.fontSize || pptGlobalFontSize;
+  const boldBtn  = document.getElementById('pptBold');
+  const italBtn  = document.getElementById('pptItalic');
+  const ulBtn    = document.getElementById('pptUnderline');
+  const colorIn  = document.getElementById('pptBoxColor');
+  if(boldBtn)  boldBtn.classList.toggle('active', box.fontWeight === 'bold');
+  if(italBtn)  italBtn.classList.toggle('active', !!box.italic);
+  if(ulBtn)    ulBtn.classList.toggle('active',   !!box.underline);
+  if(colorIn && box.color) colorIn.value = box.color;
+}
+
+function pptUpdateBoxStyle() {
+  if(!_selectedBoxId) return;
+  const box = pptGetBox(_selectedBoxId);
+  if(!box) return;
+  const fontSel = document.getElementById('pptBoxFont');
+  const sizeSel = document.getElementById('pptBoxSize');
+  const colorIn = document.getElementById('pptBoxColor');
+  if(fontSel) box.fontFamily = fontSel.value;
+  if(sizeSel) box.fontSize   = parseInt(sizeSel.value) || 18;
+  if(colorIn) box.color      = colorIn.value;
+  // Apply to DOM directly
+  const content = document.getElementById(`boxcontent_${_selectedBoxId}`);
+  if(content) {
+    content.style.fontFamily = `'${box.fontFamily}', sans-serif`;
+    content.style.fontSize   = box.fontSize + 'px';
+    if(box.color) content.style.color = box.color;
+  }
+  pptSaveCurrentMonth();
+  pptRenderThumbs();
+}
+
+function pptToggleStyle(style) {
+  if(!_selectedBoxId) return;
+  const box = pptGetBox(_selectedBoxId);
+  if(!box) return;
+  if(style === 'bold')      box.fontWeight = box.fontWeight === 'bold' ? 'normal' : 'bold';
+  if(style === 'italic')    box.italic     = !box.italic;
+  if(style === 'underline') box.underline  = !box.underline;
+  const content = document.getElementById(`boxcontent_${_selectedBoxId}`);
+  if(content) {
+    content.style.fontWeight      = box.fontWeight || 'normal';
+    content.style.fontStyle       = box.italic ? 'italic' : 'normal';
+    content.style.textDecoration  = box.underline ? 'underline' : 'none';
+  }
+  pptShowBoxFontPanel(_selectedBoxId);
+  pptSaveCurrentMonth();
+}
+
+function pptSetGlobalFont() {
+  const fSel = document.getElementById('pptGlobalFont');
+  const sSel = document.getElementById('pptGlobalSize');
+  if(fSel) pptGlobalFont = fSel.value;
+  if(sSel) pptGlobalFontSize = parseInt(sSel.value) || 18;
+  pptSaveCurrentMonth();
+}
+
+function pptUpdateDeleteBtn() {
+  const btn = document.getElementById('pptDeleteBoxBtn');
+  if(btn) btn.style.display = _selectedBoxId ? 'flex' : 'none';
+}
+
+// ─── BOX TEXT INPUT ───
+function pptBoxTextInput(boxId, el) {
+  const box = pptGetBox(boxId);
+  if(!box) return;
+  // Convert <br> back to \n for storage
+  box.text = el.innerText || '';
+  pptSaveCurrentMonth();
+  // Update thumbnail lazily
+  clearTimeout(pptBoxTextInput._t);
+  pptBoxTextInput._t = setTimeout(() => pptRenderThumbs(), 600);
+}
+
+// ─── BOX MANAGEMENT ───
+function pptGetBox(boxId) {
+  if(pptCurrentIdx < 0 || !pptSlides[pptCurrentIdx]) return null;
+  return pptSlides[pptCurrentIdx].boxes.find(b => b.id === boxId);
+}
+
+function pptDeleteBox(boxId) {
+  if(pptCurrentIdx < 0 || !pptSlides[pptCurrentIdx]) return;
+  pptSlides[pptCurrentIdx].boxes = pptSlides[pptCurrentIdx].boxes.filter(b => b.id !== boxId);
+  if(_selectedBoxId === boxId) { _selectedBoxId = null; pptShowBoxFontPanel(null); }
+  pptSaveCurrentMonth();
+  pptRenderCanvas();
+  pptRenderThumbs();
+  pptUpdateDeleteBtn();
+}
+
+function pptDeleteSelected() {
+  if(_selectedBoxId) pptDeleteBox(_selectedBoxId);
+}
+
+function pptAddTextBox() {
+  if(pptCurrentIdx < 0 || !pptSlides[pptCurrentIdx]) {
+    if(pptSlides.length === 0) pptAddSlide();
+    return;
+  }
+  const newBox = {
+    id: 'textbox_' + Date.now() + '_' + Math.floor(Math.random()*9999),
+    x: 20, y: 35, w: 60, h: 20,
+    text: '',
+    placeholder: 'Click to edit text',
+    fontFamily: pptGlobalFont,
+    fontSize: pptGlobalFontSize,
+    fontWeight: 'normal',
+    italic: false,
+    underline: false,
+    color: null,
+    align: 'left',
+    type: 'body',
+  };
+  pptSlides[pptCurrentIdx].boxes.push(newBox);
+  pptSaveCurrentMonth();
+  pptRenderCanvas();
+  pptRenderThumbs();
+  // Auto-select the new box
+  setTimeout(() => {
+    pptSelectBox(newBox.id);
+    const content = document.getElementById(`boxcontent_${newBox.id}`);
+    if(content) content.focus();
+  }, 50);
+}
+
+// ─── STATS UPDATE ───
+function pptUpdateStats() {
+  const el = n => document.getElementById(n);
+  const slide = pptSlides[pptCurrentIdx];
+  if(el('pptInfoBoxes')) el('pptInfoBoxes').textContent = slide ? (slide.boxes||[]).length : 0;
+}
+
+function pptRenderStats() {
+  const el = n => document.getElementById(n);
+  const total = pptSlides.length;
+  const withNotes = pptSlides.filter(s => s.notes && s.notes.trim()).length;
+  const t = PPT_THEMES[pptGlobalTheme] || PPT_THEMES.corporate;
+  if(el('statTotal'))  el('statTotal').textContent  = total;
+  if(el('statNotes'))  el('statNotes').textContent  = withNotes;
+  if(el('statTheme'))  el('statTheme').textContent  = t.icon + ' ' + t.name.split(' ')[0];
+  if(pptCurrentIdx >= 0 && pptSlides[pptCurrentIdx]) {
+    const slide = pptSlides[pptCurrentIdx];
+    if(el('pptInfoNum'))    el('pptInfoNum').textContent    = `${pptCurrentIdx+1} / ${total}`;
+    if(el('pptInfoLayout')) el('pptInfoLayout').textContent = PPT_LAYOUT_DEFS[slide.layout]?.label || slide.layout;
+    if(el('pptInfoBoxes'))  el('pptInfoBoxes').textContent  = (slide.boxes||[]).length;
+    if(el('pptSpeakerNotes') && document.activeElement !== el('pptSpeakerNotes'))
+      el('pptSpeakerNotes').value = slide.notes || '';
+  } else {
+    if(el('pptInfoNum'))    el('pptInfoNum').textContent    = '—';
+    if(el('pptInfoLayout')) el('pptInfoLayout').textContent = '—';
+    if(el('pptInfoBoxes'))  el('pptInfoBoxes').textContent  = '0';
+  }
+}
+
+function pptSaveNotes() {
+  if(pptCurrentIdx < 0 || !pptSlides[pptCurrentIdx]) return;
+  pptSlides[pptCurrentIdx].notes = document.getElementById('pptSpeakerNotes')?.value || '';
+  pptSaveCurrentMonth();
+}
+
+// ─── SLIDE MANAGEMENT ───
+function pptSelectSlide(idx) {
+  if(idx < 0 || idx >= pptSlides.length) return;
+  pptCurrentIdx = idx;
+  _selectedBoxId = null;
+  pptShowBoxFontPanel(null);
+  pptRender();
+  setTimeout(pptHtmlSyncToSlide, 80);
+}
+
+function pptAddSlide(layoutOverride) {
+  const layout = layoutOverride || document.getElementById('pptLayoutPick')?.value || 'title_content';
+  const slide = pptEmptySlide(layout);
+  const insertAt = pptCurrentIdx >= 0 ? pptCurrentIdx + 1 : pptSlides.length;
+  pptSlides.splice(insertAt, 0, slide);
+  pptCurrentIdx = insertAt;
+  pptSaveCurrentMonth();
+  pptRender();
+}
+
+function pptDeleteCurrentSlide() {
+  if(pptCurrentIdx < 0 || pptSlides.length === 0) return;
+  pptSlides.splice(pptCurrentIdx, 1);
+  pptCurrentIdx = pptSlides.length > 0 ? Math.min(pptCurrentIdx, pptSlides.length - 1) : -1;
+  _selectedBoxId = null;
+  pptSaveCurrentMonth();
+  pptRender();
+}
+
+function pptDuplicateSlide() {
+  if(pptCurrentIdx < 0 || !pptSlides[pptCurrentIdx]) return;
+  const copy = JSON.parse(JSON.stringify(pptSlides[pptCurrentIdx]));
+  copy.id = 'slide_copy_' + Date.now();
+  copy.boxes = copy.boxes.map(b => ({...b, id: b.id + '_copy_' + Date.now()}));
+  pptSlides.splice(pptCurrentIdx + 1, 0, copy);
+  pptCurrentIdx++;
+  pptSaveCurrentMonth();
+  pptRender();
+}
+
+function pptMoveSlide(dir) {
+  const target = pptCurrentIdx + dir;
+  if(target < 0 || target >= pptSlides.length) return;
+  [pptSlides[pptCurrentIdx], pptSlides[target]] = [pptSlides[target], pptSlides[pptCurrentIdx]];
+  pptCurrentIdx = target;
+  pptSaveCurrentMonth();
+  pptRender();
+}
+
+function pptReorder(from, to) {
+  if(from === to || from < 0 || to < 0 || from >= pptSlides.length || to >= pptSlides.length) return;
+  const [removed] = pptSlides.splice(from, 1);
+  pptSlides.splice(to, 0, removed);
+  pptCurrentIdx = to;
+  pptSaveCurrentMonth();
+  pptRender();
+}
+
+// ─── IMPORT PPTX ───
+// Note: PptxGenJS does not support reading/parsing .pptx files.
+// We use a custom approach with JSZip to read slide XML and extract text content.
+// This gives best-effort import preserving text content and slide count.
+
+function pptDragOver(e) { e.preventDefault(); document.getElementById('pptDropZone').classList.add('over'); }
+function pptDragLeave() { document.getElementById('pptDropZone').classList.remove('over'); }
+function pptDropFile(e) {
+  e.preventDefault();
+  document.getElementById('pptDropZone').classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if(f) pptImportFile(f);
+}
+function pptFileSelect(e) {
+  const f = e.target.files[0];
+  if(f) pptImportFile(f);
+}
+
+async function pptImportFile(file) {
+  pptShowImportMsg('loading', '⏳ Reading PPTX file…');
+  try {
+    // We need JSZip to parse PPTX
+    if(typeof JSZip === 'undefined') {
+      // Load JSZip dynamically
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+        s.onload = resolve; s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+    const ab = await file.arrayBuffer();
+    const zip = await JSZip.loadAsync(ab);
+
+    // Find all slide XML files
+    const slideFiles = Object.keys(zip.files)
+      .filter(n => n.match(/^ppt\/slides\/slide\d+\.xml$/))
+      .sort((a,b) => {
+        const na = parseInt(a.match(/\d+/)[0]);
+        const nb = parseInt(b.match(/\d+/)[0]);
+        return na - nb;
+      });
+
+    if(slideFiles.length === 0) {
+      pptShowImportMsg('err', '❌ No slides found. Make sure this is a valid .pptx file.');
+      return;
+    }
+
+    const importedSlides = [];
+    for(const slidePath of slideFiles) {
+      const xml = await zip.files[slidePath].async('string');
+      importedSlides.push(pptParseSlideXML(xml));
+    }
+
+    // Also try to read slide layouts for structure hints
+    // Apply to current month
+    const insertCount = importedSlides.length;
+    importedSlides.forEach((s, i) => {
+      const insertAt = pptSlides.length;
+      pptSlides.push(s);
+    });
+
+    if(pptCurrentIdx < 0 && pptSlides.length > 0) pptCurrentIdx = 0;
+    pptSaveCurrentMonth();
+    pptRender();
+    pptShowImportMsg('ok', `✅ Imported ${insertCount} slide${insertCount!==1?'s':''} from "${file.name}" into ${pptGetMonthKey()}`);
+
+  } catch(err) {
+    console.error('PPTX import error:', err);
+    pptShowImportMsg('err', '❌ Import failed: ' + err.message);
+  }
+}
+
+function pptParseSlideXML(xml) {
+  // Extract text runs from PowerPoint slide XML
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xml, 'text/xml');
+
+  // Get all text shapes (sp elements with txBody)
+  const shapes = doc.querySelectorAll('sp');
+  const slide = pptEmptySlide('blank');
+  slide.boxes = [];
+
+  shapes.forEach((sp, idx) => {
+    const txBody = sp.querySelector('txBody');
+    if(!txBody) return;
+
+    // Get position and size from spPr > xfrm
+    const xfrm = sp.querySelector('spPr xfrm');
+    let x = 5, y = 5 + idx * 20, w = 90, h = 15;
+    if(xfrm) {
+      const off  = xfrm.querySelector('off');
+      const ext  = xfrm.querySelector('ext');
+      // PPTX uses EMU (English Metric Units): 1 inch = 914400 EMU, slide = 9144000 x 5143500 EMU
+      const slideW = 9144000, slideH = 5143500;
+      if(off && ext) {
+        x = (parseInt(off.getAttribute('x')||0) / slideW * 100);
+        y = (parseInt(off.getAttribute('y')||0) / slideH * 100);
+        w = (parseInt(ext.getAttribute('cx')||slideW) / slideW * 100);
+        h = (parseInt(ext.getAttribute('cy')||slideH) / slideH * 100);
+      }
+    }
+
+    // Extract text from all runs
+    const paragraphs = txBody.querySelectorAll('p');
+    let fullText = '';
+    let fontSize = pptGlobalFontSize;
+    let fontFamily = pptGlobalFont;
+    let fontWeight = 'normal';
+    let italic = false;
+
+    paragraphs.forEach((p, pi) => {
+      if(pi > 0) fullText += '\n';
+      const runs = p.querySelectorAll('r');
+      runs.forEach(r => {
+        const t = r.querySelector('t');
+        if(t) fullText += t.textContent;
+        // Try to get font size from run properties
+        const rPr = r.querySelector('rPr');
+        if(rPr) {
+          const sz = rPr.getAttribute('sz');
+          if(sz) fontSize = Math.round(parseInt(sz) / 100);
+          if(rPr.getAttribute('b') === '1') fontWeight = 'bold';
+          if(rPr.getAttribute('i') === '1') italic = true;
+          const latin = rPr.querySelector('latin');
+          if(latin) fontFamily = latin.getAttribute('typeface') || pptGlobalFont;
+        }
+      });
+    });
+
+    if(!fullText.trim()) return;
+
+    // Determine box type from placeholder type
+    const ph = sp.querySelector('ph');
+    let type = 'body';
+    if(ph) {
+      const phType = ph.getAttribute('type') || '';
+      if(phType === 'title' || phType === 'ctrTitle') type = 'title';
+      else if(phType === 'subTitle') type = 'subtitle';
+    } else if(idx === 0) type = 'title';
+
+    slide.boxes.push({
+      id: `imported_${idx}_${Date.now()}`,
+      x: Math.max(0, Math.min(95, x)),
+      y: Math.max(0, Math.min(95, y)),
+      w: Math.max(10, Math.min(100, w)),
+      h: Math.max(5,  Math.min(100, h)),
+      text: fullText.trim(),
+      placeholder: 'Imported text',
+      fontFamily: PPT_FONTS.includes(fontFamily) ? fontFamily : pptGlobalFont,
+      fontSize: Math.max(8, Math.min(96, fontSize)),
+      fontWeight,
+      italic,
+      underline: false,
+      color: null,
+      align: 'left',
+      type,
+    });
+  });
+
+  // If no boxes were parsed, create a blank placeholder
+  if(slide.boxes.length === 0) {
+    slide.boxes = [{
+      id: 'blank_' + Date.now(),
+      x:5, y:40, w:90, h:20,
+      text:'(Empty slide)', placeholder:'Empty slide',
+      fontFamily:pptGlobalFont, fontSize:pptGlobalFontSize,
+      fontWeight:'normal', italic:false, underline:false, color:null, align:'center', type:'body',
+    }];
+  }
+
+  return slide;
+}
+
+function pptShowImportMsg(type, msg) {
+  const el = document.getElementById('pptImportMsg');
+  if(!el) return;
+  el.textContent = msg;
+  el.className = `ppt-import-msg ${type === 'ok' ? 'ok' : type === 'err' ? 'err' : ''}`;
+  el.style.display = 'block';
+  if(type === 'ok') setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+
+// ─── AUTO-SYNC ───
+async function pptConnectFile() {
+  if(!('showOpenFilePicker' in window)) {
+    alert('⚠️ Auto-sync requires Chrome or Edge browser (File System Access API).');
+    return;
+  }
+  try {
+    const [handle] = await window.showOpenFilePicker({
+      types:[{ description:'PowerPoint files', accept:{'application/vnd.openxmlformats-officedocument.presentationml.presentation':['.pptx']} }]
+    });
+    _pptSyncHandle = handle;
+    pptStartSync();
+  } catch(e) {}
+}
+
+function pptStartSync() {
+  document.getElementById('pptConnectBtn').style.display = 'none';
+  document.getElementById('pptDisconnectBtn').style.display = 'inline-flex';
+  document.getElementById('pptSyncStatus').innerHTML = `🔗 Connected: <b>${_pptSyncHandle.name}</b>`;
+  pptDoSync();
+  _pptSyncTimer = setInterval(pptDoSync, 5000);
+  _pptCountdownVal = 5;
+  if(_pptCountdownTimer) clearInterval(_pptCountdownTimer);
+  const cd = document.getElementById('pptCountdown');
+  if(cd) { cd.style.display = 'inline'; cd.textContent = 'Next check in 5s'; }
+  _pptCountdownTimer = setInterval(() => {
+    _pptCountdownVal--;
+    const cd = document.getElementById('pptCountdown');
+    if(cd) cd.textContent = `Next check in ${_pptCountdownVal}s`;
+    if(_pptCountdownVal <= 0) _pptCountdownVal = 5;
+  }, 1000);
+}
+
+async function pptDoSync() {
+  if(!_pptSyncHandle) return;
+  try {
+    const file = await _pptSyncHandle.getFile();
+    const sig = file.lastModified + '_' + file.size;
+    if(sig === _pptLastMod) { _pptCountdownVal = 5; return; }
+    _pptLastMod = sig;
+    await pptImportFile(file);
+    _pptCountdownVal = 5;
+  } catch(e) {
+    document.getElementById('pptSyncStatus').textContent = '⚠️ Read error — file may be open in PowerPoint';
+  }
+}
+
+function pptDisconnectFile() {
+  _pptSyncHandle = null;
+  clearInterval(_pptSyncTimer);
+  clearInterval(_pptCountdownTimer);
+  _pptSyncTimer = null;
+  document.getElementById('pptConnectBtn').style.display = 'inline-flex';
+  document.getElementById('pptDisconnectBtn').style.display = 'none';
+  document.getElementById('pptCountdown').style.display = 'none';
+  document.getElementById('pptSyncStatus').textContent = 'No file connected';
+}
+
+// ─── EXPORT PPTX ───
+async function pptExport() {
+  const btn = document.querySelector('.btn-ppt-export');
+  if(btn) { btn.textContent = '⏳ Generating…'; btn.style.opacity = '.7'; }
+
+  try {
+    const pptx = new PptxGenJS();
+    pptx.layout = 'LAYOUT_WIDE';
+    const presTitle = document.getElementById('pptPresTitle')?.value || 'Presentation';
+    pptx.title = presTitle;
+    pptx.author = 'Work Estimation Dashboard';
+
+    const t = PPT_THEMES[pptGlobalTheme] || PPT_THEMES.corporate;
+    const hexClean = c => String(c||'FFFFFF').replace('#','').slice(0,6).padEnd(6,'F');
+
+    pptSlides.forEach(slide => {
+      const s = pptx.addSlide();
+      s.background = { color: hexClean(t.bg) };
+
+      // Add theme decorations
+      s.addShape(pptx.ShapeType.rect, { x:0, y:5.345, w:10, h:0.28, fill:{color:hexClean(t.accent)}, line:{type:'none'} });
+      s.addShape(pptx.ShapeType.rect, { x:0, y:0, w:10, h:0.06, fill:{color:hexClean(t.accent)}, line:{type:'none'} });
+
+      // Render each text box
+      (slide.boxes || []).forEach(box => {
+        if(!box.text && !box.w) return;
+        const ff = PPT_FONTS.includes(box.fontFamily) ? box.fontFamily : 'Calibri';
+        // Convert percent position to inches (10 x 5.625 inches)
+        const bx = (box.x / 100) * 10;
+        const by = (box.y / 100) * 5.625;
+        const bw = (box.w / 100) * 10;
+        const bh = (box.h / 100) * 5.625;
+        const textColor = box.color ? hexClean(box.color) :
+          (box.type === 'title' || box.type === 'heading' ? hexClean(t.heading) : hexClean(t.text));
+
+        if(box.text && box.text.trim()) {
+          // Split into lines for better rendering
+          const lines = box.text.split('\n');
+          const textObjs = lines.map((line, li) => ({
+            text: line + (li < lines.length - 1 ? '\n' : ''),
+            options: {
+              fontSize: Math.max(8, Math.min(96, box.fontSize || pptGlobalFontSize)),
+              bold: box.fontWeight === 'bold',
+              italic: !!box.italic,
+              underline: { type: box.underline ? 'sng' : 'none' },
+              color: textColor,
+              fontFace: ff,
+              paraSpaceBefore: li > 0 ? 2 : 0,
+            }
+          }));
+          s.addText(textObjs, {
+            x: Math.max(0, bx), y: Math.max(0, by),
+            w: Math.max(0.5, bw), h: Math.max(0.3, bh),
+            align: box.align || 'left',
+            valign: 'top',
+            wrap: true,
+          });
+        }
+      });
+
+      if(slide.notes && slide.notes.trim()) s.addNotes(slide.notes);
+    });
+
+    const fname = presTitle.replace(/[^a-z0-9_\- ]/gi,'_').trim() || 'Presentation';
+    await pptx.writeFile({ fileName:`${fname}_${pptGetMonthKey().replace(' ','_')}.pptx` });
+
+    const msgEl = document.getElementById('pptExportMsg');
+    if(msgEl) {
+      msgEl.textContent = `✅ Exported!`;
+      msgEl.className = 'ppt-export-msg ppt-export-ok';
+      msgEl.style.display = 'block';
+      setTimeout(() => { msgEl.style.display = 'none'; }, 4000);
+    }
+
+  } catch(err) {
+    console.error('PPT export error:', err);
+    const msgEl = document.getElementById('pptExportMsg');
+    if(msgEl) {
+      msgEl.textContent = '❌ ' + err.message;
+      msgEl.className = 'ppt-export-msg ppt-export-err';
+      msgEl.style.display = 'block';
+    }
+  }
+
+  if(btn) { btn.textContent = '📥 Export PPTX'; btn.style.opacity = '1'; }
+}
+
+
+// ═══════════════════════════════════════════════════════
+//  HTML SLIDE EDITOR — Full Implementation
+// ═══════════════════════════════════════════════════════
+
+let _htmlEditorOpen = true;
+let _htmlPreviewActive = false;
+let _htmlEditorCurrentSlide = -1;
+
+// Called whenever a slide is selected or canvas is re-rendered
+function pptHtmlSyncToSlide() {
+  const ta = document.getElementById('pptHtmlTa');
+  if(!ta) return;
+
+  if(pptCurrentIdx < 0 || !pptSlides[pptCurrentIdx]) {
+    ta.value = '';
+    pptHtmlUpdateLineNums();
+    pptHtmlUpdateStatus();
+    const hint = document.getElementById('pptHtmlHint');
+    if(hint) hint.textContent = 'Select a slide to edit its HTML source';
+    return;
+  }
+
+  _htmlEditorCurrentSlide = pptCurrentIdx;
+  const slide = pptSlides[pptCurrentIdx];
+  const t = PPT_THEMES[pptGlobalTheme] || PPT_THEMES.corporate;
+
+  // Generate the full slide HTML exactly as rendered on canvas
+  const rawHtml = pptGetSlideFullHTML(slide, t);
+  ta.value = pptFormatHtml(rawHtml);
+
+  pptHtmlUpdateLineNums();
+  pptHtmlUpdateStatus('Ready');
+  const hint = document.getElementById('pptHtmlHint');
+  if(hint) hint.textContent = `Slide ${pptCurrentIdx+1} — ${(slide.boxes||[]).length} text box${(slide.boxes||[]).length!==1?'es':''}`;
+
+  // Refresh preview if active
+  if(_htmlPreviewActive) pptHtmlRenderPreview(ta.value);
+}
+
+// Generate complete slide HTML (same as canvas renders it)
+function pptGetSlideFullHTML(slide, t) {
+  const decor = pptThemeDecoration(t);
+  const boxes = (slide.boxes||[]).map(box => {
+    const fontFamily = box.fontFamily || pptGlobalFont;
+    const fontSize   = box.fontSize   || pptGlobalFontSize;
+    const fontWeight = box.fontWeight || 'normal';
+    const fontStyle  = box.italic     ? 'italic' : 'normal';
+    const textDecor  = box.underline  ? 'underline' : 'none';
+    const textColor  = box.color ? box.color :
+      (box.type==='title'||box.type==='heading' ? (t.heading||'#fff') : (t.text||'#fff'));
+    const textContent = (box.text||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+    return `  <div data-box-id="${box.id}" data-type="${box.type||'body'}"
+       style="position:absolute;left:${box.x}%;top:${box.y}%;width:${box.w}%;height:${box.h}%;
+              font-family:'${fontFamily}',sans-serif;font-size:${fontSize}px;font-weight:${fontWeight};
+              font-style:${fontStyle};text-decoration:${textDecor};color:${textColor};
+              text-align:${box.align||'left'};overflow:hidden;word-wrap:break-word;white-space:pre-wrap;line-height:1.4;">
+    ${textContent}
+  </div>`;
+  }).join('\n');
+
+  return `<div style="position:relative;width:100%;height:100%;background:${t.bg};overflow:hidden;">
+  <!-- Theme decoration -->
+  <div style="position:absolute;inset:0;pointer-events:none;">${decor}</div>
+  <!-- Text boxes -->
+${boxes}
+</div>`;
+}
+
+// Format HTML with indentation for readability
+function pptFormatHtml(html) {
+  let indent = 0;
+  const lines = html
+    .replace(/></g, '>\n<')
+    .replace(/(<[^/][^>]*>)([^<\n])/g, '$1\n  $2')
+    .split('\n');
+  
+  const result = [];
+  lines.forEach(line => {
+    const trimmed = line.trim();
+    if(!trimmed) return;
+    if(trimmed.startsWith('</')) indent = Math.max(0, indent - 1);
+    result.push('  '.repeat(indent) + trimmed);
+    if(trimmed.startsWith('<') && !trimmed.startsWith('</') && !trimmed.startsWith('<!') 
+       && !trimmed.endsWith('/>') && !trimmed.includes('</')) indent++;
+  });
+  return result.join('\n');
+}
+
+// Line numbers
+function pptHtmlUpdateLineNums() {
+  const ta = document.getElementById('pptHtmlTa');
+  const lnEl = document.getElementById('pptHtmlLineNums');
+  if(!ta || !lnEl) return;
+  const lines = (ta.value.match(/\n/g) || []).length + 1;
+  lnEl.innerHTML = Array.from({length: lines}, (_, i) => i+1).join('<br>');
+}
+
+// Status bar update
+function pptHtmlUpdateStatus(msg) {
+  const ta = document.getElementById('pptHtmlTa');
+  const charEl = document.getElementById('pptHtmlCharCount');
+  const tagEl  = document.getElementById('pptHtmlStatusTag');
+  if(ta && charEl) charEl.textContent = `${ta.value.length} chars`;
+  if(tagEl && msg) {
+    tagEl.textContent = msg;
+    tagEl.className = msg.startsWith('✅') ? 'ppt-html-status-ok' : msg.startsWith('❌') ? 'ppt-html-status-err' : 'ppt-html-status-ok';
+  }
+}
+
+// Cursor position
+function pptHtmlOnInput() {
+  pptHtmlUpdateLineNums();
+  pptHtmlUpdateStatus('Editing…');
+  if(_htmlPreviewActive) {
+    clearTimeout(pptHtmlOnInput._t);
+    pptHtmlOnInput._t = setTimeout(() => pptHtmlRenderPreview(document.getElementById('pptHtmlTa').value), 400);
+  }
+}
+
+function pptHtmlSyncScroll(ta) {
+  const lnEl = document.getElementById('pptHtmlLineNums');
+  if(lnEl) lnEl.scrollTop = ta.scrollTop;
+}
+
+function pptHtmlKeydown(e) {
+  // Tab → insert 2 spaces
+  if(e.key === 'Tab') {
+    e.preventDefault();
+    const ta = e.target;
+    const start = ta.selectionStart;
+    const end   = ta.selectionEnd;
+    ta.value = ta.value.slice(0, start) + '  ' + ta.value.slice(end);
+    ta.selectionStart = ta.selectionEnd = start + 2;
+    pptHtmlUpdateLineNums();
+  }
+}
+
+// Format button
+function pptHtmlFormat() {
+  const ta = document.getElementById('pptHtmlTa');
+  if(!ta || !ta.value.trim()) return;
+  ta.value = pptFormatHtml(ta.value);
+  pptHtmlUpdateLineNums();
+  pptHtmlUpdateStatus('✅ Formatted');
+}
+
+// Preview button — renders HTML in the preview frame without applying to slide
+function pptHtmlPreview() {
+  const btn = document.getElementById('btnHtmlPreview');
+  const previewCol = document.getElementById('pptHtmlPreviewCol');
+  _htmlPreviewActive = !_htmlPreviewActive;
+
+  if(_htmlPreviewActive) {
+    if(btn)  { btn.textContent = '👁 Hide Preview'; btn.classList.add('active'); }
+    if(previewCol) previewCol.style.display = 'flex';
+    const ta = document.getElementById('pptHtmlTa');
+    if(ta) pptHtmlRenderPreview(ta.value);
+  } else {
+    if(btn)  { btn.textContent = '👁 Preview'; btn.classList.remove('active'); }
+    if(previewCol) previewCol.style.display = 'none';
+  }
+}
+
+function pptHtmlRenderPreview(html) {
+  const frame = document.getElementById('pptHtmlPreviewFrame');
+  if(!frame) return;
+  const t = PPT_THEMES[pptGlobalTheme] || PPT_THEMES.corporate;
+  // Render at scaled size
+  frame.innerHTML = `<div style="width:100%;height:100%;background:${t.bg};overflow:hidden;position:relative;">${html}</div>`;
+}
+
+// Apply HTML to slide — parses boxes back from HTML
+function pptHtmlApply() {
+  const ta = document.getElementById('pptHtmlTa');
+  if(!ta || !ta.value.trim()) {
+    pptHtmlUpdateStatus('❌ Nothing to apply');
+    return;
+  }
+  if(pptCurrentIdx < 0 || !pptSlides[pptCurrentIdx]) {
+    pptHtmlUpdateStatus('❌ No slide selected');
+    return;
+  }
+
+  try {
+    const slide = pptSlides[pptCurrentIdx];
+    const html = ta.value;
+
+    // Parse the HTML to extract box data
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
+
+    // Find all elements with data-box-id
+    const boxEls = doc.querySelectorAll('[data-box-id]');
+
+    if(boxEls.length > 0) {
+      // Update existing boxes from parsed HTML
+      boxEls.forEach(el => {
+        const boxId = el.getAttribute('data-box-id');
+        const box = slide.boxes.find(b => b.id === boxId);
+        if(!box) return;
+
+        // Extract styles
+        const styleAttr = el.getAttribute('style') || '';
+        const getStyleVal = (prop) => {
+          const m = styleAttr.match(new RegExp(prop + '\\s*:\\s*([^;]+)'));
+          return m ? m[1].trim() : null;
+        };
+
+        // Position/size
+        const left = parseFloat(getStyleVal('left'));
+        const top  = parseFloat(getStyleVal('top'));
+        const wid  = parseFloat(getStyleVal('width'));
+        const hei  = parseFloat(getStyleVal('height'));
+        if(!isNaN(left)) box.x = left;
+        if(!isNaN(top))  box.y = top;
+        if(!isNaN(wid))  box.w = wid;
+        if(!isNaN(hei))  box.h = hei;
+
+        // Font size
+        const fs = parseFloat(getStyleVal('font-size'));
+        if(!isNaN(fs)) box.fontSize = fs;
+
+        // Font weight
+        const fw = getStyleVal('font-weight');
+        if(fw) box.fontWeight = fw.includes('bold') ? 'bold' : 'normal';
+
+        // Color
+        const col = getStyleVal('color');
+        if(col && !col.startsWith('rgba(224') && !col.startsWith('rgba(245')) box.color = col;
+
+        // Text content
+        const rawText = el.innerHTML.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
+        box.text = rawText
+          .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&nbsp;/g,' ');
+      });
+
+      pptHtmlUpdateStatus('✅ Applied — boxes updated from HTML');
+    } else {
+      // No data-box-id elements found — store as custom HTML override
+      slide._customHtml = html;
+      pptHtmlUpdateStatus('✅ Custom HTML applied to slide');
+    }
+
+    pptSaveCurrentMonth();
+    pptRenderCanvas();
+    pptRenderThumbs();
+
+    // Flash the canvas to indicate update
+    const canvas = document.getElementById('pptCanvas');
+    if(canvas) {
+      canvas.style.outline = '3px solid #A78BFF';
+      setTimeout(() => { canvas.style.outline = ''; }, 800);
+    }
+
+  } catch(err) {
+    pptHtmlUpdateStatus('❌ Parse error: ' + err.message);
+  }
+}
+
+// Reset — reload from current slide
+function pptHtmlReset() {
+  if(pptCurrentIdx < 0) return;
+  const slide = pptSlides[pptCurrentIdx];
+  if(slide && slide._customHtml) {
+    delete slide._customHtml;
+    pptSaveCurrentMonth();
+    pptRenderCanvas();
+  }
+  pptHtmlSyncToSlide();
+  pptHtmlUpdateStatus('↩ Reset to current slide');
+}
+
+// Toggle editor open/close
+function pptHtmlToggle() {
+  const body = document.getElementById('pptHtmlEditorBody');
+  const btn  = document.getElementById('btnHtmlToggle');
+  if(!body) return;
+  _htmlEditorOpen = !_htmlEditorOpen;
+  if(_htmlEditorOpen) {
+    body.classList.remove('collapsed');
+    if(btn) btn.textContent = '▲ Hide';
+    pptHtmlSyncToSlide();
+  } else {
+    body.classList.add('collapsed');
+    if(btn) btn.textContent = '▼ Show Editor';
+  }
+}
+
+
+// Copy HTML to clipboard
+function pptHtmlCopy() {
+  const ta = document.getElementById('pptHtmlTa');
+  if(!ta || !ta.value) return;
+  navigator.clipboard.writeText(ta.value).then(() => {
+    pptHtmlUpdateStatus('✅ Copied to clipboard');
+    const btn = document.querySelector('.btn-html-copy');
+    if(btn) { const orig = btn.textContent; btn.textContent = '✅ Copied!'; setTimeout(() => btn.textContent = orig, 1500); }
+  }).catch(() => {
+    // Fallback
+    ta.select();
+    document.execCommand('copy');
+    pptHtmlUpdateStatus('✅ Copied');
+  });
+}
+
+</script>
+
+</body>
+</html>
